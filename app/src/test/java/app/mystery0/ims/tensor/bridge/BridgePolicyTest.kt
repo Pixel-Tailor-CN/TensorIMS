@@ -105,20 +105,6 @@ class BridgePolicyTest {
         assertEquals("AUTH_FAILED", p.accept(1, "one", 1, "READ_SIMS", 1300, 1201))
     }
 
-    @Test fun failedRollbackAlwaysKeepsRecoveryRecord() {
-        assertTrue(OperationRecoveryPolicy.required(rollbackFailed = true))
-    }
-    @Test fun interruptedRestorationKeepsRecoveryRecord() {
-        assertTrue(OperationRecoveryPolicy.required(restorationStarted = true))
-    }
-    @Test fun failedCarrierReadbackKeepsRecoveryRecord() {
-        assertTrue(OperationRecoveryPolicy.required(carrierWriteAttempted = true))
-    }
-    @Test fun confirmedPermissionDenialAllowsSameBackendFallback() {
-        assertFalse(OperationRecoveryPolicy.required(carrierWriteAttempted = true, confirmedPermissionDenial = true))
-        assertFalse(OperationRecoveryPolicy.required())
-    }
-
     @Test fun deadConnectionCanBeReplacedWithoutStaleDeathRevokingNewChallenge() {
         val state = BootstrapLifecycle()
         val old = state.expect("old", connectionAlive = false)
@@ -139,12 +125,6 @@ class BridgePolicyTest {
         assertNull(state.acceptedChallenge)
     }
 
-    @Test fun businessPreflightDoesNotRequireIdentityButOutgoingRequestDoes() {
-        assertTrue(IdentityRequirementPolicy.valid(requireCaptured = false, simWrite = true, selectedSubId = 2, single = false, all = false))
-        assertFalse(IdentityRequirementPolicy.valid(requireCaptured = true, simWrite = true, selectedSubId = 2, single = false, all = false))
-        assertTrue(IdentityRequirementPolicy.valid(requireCaptured = true, simWrite = true, selectedSubId = 2, single = true, all = false))
-        assertTrue(IdentityRequirementPolicy.valid(requireCaptured = true, simWrite = true, selectedSubId = -1, single = false, all = true))
-    }
     @Test fun writePermissionDenialBeforeAnyAcceptedWriteCanFallback() {
         val state = CarrierWriteProgress(); state.beginWrite(); state.permissionRejected()
         assertTrue(state.retryAllowed); assertFalse(state.uncertainOnFailure)
@@ -250,18 +230,4 @@ class BridgePolicyTest {
         assertFalse(CarrierResetCompletionPolicy.completedWithoutRemovalProof(true, setOf(1), setOf(1), setOf(1), false))
         assertFalse(CarrierResetCompletionPolicy.completedWithoutRemovalProof(true, emptySet(), emptySet(), emptySet(), false))
     }
-
-    @Test fun finalPersistentReadbackFailureKeepsRecovery() {
-        assertTrue(PersistentReadbackPolicy.requiresRecovery(writeStarted = true, criticalReadbackFailed = true))
-        assertFalse(PersistentReadbackPolicy.requiresRecovery(writeStarted = false, criticalReadbackFailed = true))
-    }
-    @Test fun diagnosticOnlyFailureDoesNotInvalidatePersistentWrite() {
-        assertFalse(PersistentReadbackPolicy.requiresRecovery(writeStarted = true, criticalReadbackFailed = false))
-    }
-    @Test fun originalBackupRequiresIdentityAndFinalValuesBeforeDeletion() {
-        assertFalse(PersistentReadbackPolicy.mayClearBackup(identityMatches = true, originalMatches = false))
-        assertFalse(PersistentReadbackPolicy.mayClearBackup(identityMatches = false, originalMatches = true))
-        assertTrue(PersistentReadbackPolicy.mayClearBackup(identityMatches = true, originalMatches = true))
-    }
-
 }

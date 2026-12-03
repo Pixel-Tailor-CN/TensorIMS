@@ -128,4 +128,28 @@ class BackendStateMachineTest {
         assertTrue(machine.status.epoch > old.epoch)
         assertFalse(machine.status.isReady)
     }
+
+    @Test fun idleStopPreservesModeAndInvalidatesQueuedOldEpochRequests() {
+        val machine = BackendStateMachine(BackendMode.EMBEDDED)
+        machine.updateConnection(machine.status.copy(connection = ConnectionState.READY))
+        val oldEpoch = machine.status.epoch
+        assertNotNull(machine.freezeForSwitch())
+        assertTrue(machine.completeIdleStop())
+        assertEquals(BackendMode.EMBEDDED, machine.status.mode)
+        assertEquals(ConnectionState.DISCONNECTED, machine.status.connection)
+        assertEquals(oldEpoch + 1, machine.status.epoch)
+        assertFalse(machine.begin("late-request"))
+    }
+
+    @Test fun activeOrUnknownOperationCannotBeIdleStopped() {
+        val machine = BackendStateMachine(BackendMode.EMBEDDED)
+        machine.updateConnection(machine.status.copy(connection = ConnectionState.READY))
+        assertTrue(machine.begin("write"))
+        assertNull(machine.freezeForSwitch())
+        assertFalse(machine.completeIdleStop())
+        machine.uncertain("write", machine.status.epoch)
+        machine.finish("write", machine.status.epoch, true)
+        assertNull(machine.freezeForSwitch())
+        assertFalse(machine.completeIdleStop())
+    }
 }

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backend_settings">特权模式</string>
-    <string name="backend_settings_summary">选择模式、连接服务并查看授权</string>
     <string name="backend_choose_title">选择特权模式</string>
     <string name="backend_choose_description">请明确选择。选择模式不会授予特权，也不会启动内置服务；可取消后在设置中再选择。</string>
     <string name="backend_mode_unset">尚未选择</string>
@@ -10,7 +9,6 @@
     <string name="backend_official_description">需要安装并启动外置 Shizuku，再向 TensorIMS 授权；可使用兼容 Shizuku API 的 fork 版本。</string>
     <string name="backend_embedded_description">仅服务 TensorIMS 的私有服务。可通过手机无线调试配对、电脑 ADB 或设备已有 root 启动。</string>
     <string name="backend_selected_mode">已选模式：%1$s</string>
-    <string name="backend_connection">连接状态：%1$s</string>
     <string name="backend_identity">运行身份：%1$s</string>
     <string name="backend_version">服务版本：%1$s</string>
     <string name="backend_authorization">授权状态：%1$s</string>

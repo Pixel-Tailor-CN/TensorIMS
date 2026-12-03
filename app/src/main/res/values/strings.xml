@@ -5,22 +5,12 @@
     <string name="for_pixel">Maintained by Mystery0</string>
 
     <!-- Main Screen -->
-    <string name="system_info">System Info</string>
     <string name="app_version">App Version: %s</string>
     <string name="device_model">Device Model: %s</string>
     <string name="android_version">Android Version: %s</string>
     <string name="system_build_version">System Build Version: %s</string>
     <string name="security_patch_version">Security Patch Version: %s</string>
-    <string name="shizuku_status">Shizuku Status: %s</string>
-    <string name="shizuku_ready">✅ Ready</string>
-    <string name="shizuku_not_running">❌ Not Running</string>
-    <string name="shizuku_no_permission">⚠️ No Permission</string>
-    <string name="shizuku_need_update">⚠️ Update Required</string>
-    <string name="shizuku_checking">Checking…</string>
-    <string name="refresh_permission">Refresh Permission</string>
     <string name="request_permission">Request Permission</string>
-    <string name="auto_restore_title">Apply configs when Shizuku is ready</string>
-    <string name="auto_restore_description">Off by default. Automatically applies saved configs after Shizuku starts, connects to this app, and permission is granted. Requests permission if needed. Rebooting alone does not apply configs: start Shizuku and grant permission first. Does not include persistent VoLTE.</string>
     <string name="auto_restore_result_success">Configs automatically applied to %1$d SIM(s)</string>
     <string name="auto_restore_result_failed">Auto apply failed for %1$d SIM(s). Open the app to view logs.</string>
     <string name="auto_restore_result_partial">Auto apply: %1$d SIM(s) succeeded, %2$d failed</string>
@@ -28,22 +18,15 @@
     <string name="auto_restore_notification_channel">Automatic config apply results</string>
     <string name="auto_restore_notification_unavailable">Notifications are off. If the toast cannot be shown, the automatic apply result cannot be delivered as a notification.</string>
     <string name="auto_restore_notification_settings">Enable result notifications</string>
-    <string name="view_system_config">View IMS status</string>
     <string name="restart_ims">Restart IMS</string>
     <string name="restart_ims_success">IMS restarted</string>
     <string name="restart_ims_failed">IMS restart failed: %s</string>
-    <string name="system_config_title">System Configuration</string>
     <string name="ims_status_registered">Registered</string>
     <string name="ims_status_not_registered">Not Registered</string>
     <string name="load_system_config_error">Failed to load system config</string>
     <string name="status_available">Available</string>
     <string name="status_unavailable">Unavailable</string>
-    <string name="ims_cap_nr_nsa">NR NSA</string>
-    <string name="ims_cap_nr_sa">NR SA</string>
-    <string name="ims_reg_tech">IMS Reg. Tech</string>
-    <string name="ims_reg_tech_unknown">Unknown</string>
     <string name="refresh">Refresh</string>
-    <string name="ims_data_snapshot_note">* Real-time snapshot. IMS registration state changes when switching between LTE and 5G.</string>
 
     <!-- Settings center -->
     <string name="device_details">Device details</string>
@@ -54,9 +37,6 @@
     <string name="advanced_tools">Advanced tools</string>
     <string name="advanced_tools_summary">Enable or restore persistent VoLTE</string>
     <string name="advanced_tools_single_sim_hint">Select a single SIM on the home screen to use SIM-specific advanced operations.</string>
-    <string name="view_system_config_summary">Read a real-time IMS capability snapshot for the selected SIM.</string>
-    <string name="restart_ims_summary">Restart IMS for the selected SIM. Use this only when registration is stuck.</string>
-    <string name="reset_config_summary">Restore the selected SIM to its carrier defaults and restore the saved persistent VoLTE state.</string>
     <string name="application_logs">Application logs</string>
     <string name="application_logs_summary">View and export TensorIMS logs for troubleshooting.</string>
     <string name="restart_ims_confirm">Restart IMS for %1$s? Calls and network registration may be briefly interrupted. Carrier configuration will not be cleared.</string>
@@ -66,13 +46,10 @@
     <string name="save">Save</string>
     <string name="apply_changes">Apply changes</string>
     <string name="load_saved_configuration">Load saved configuration</string>
-    <string name="restore_default_draft">Restore default draft</string>
     <string name="select_sim_first">Select a SIM on the home screen before editing IMS configuration.</string>
-    <string name="no_sim_available">No SIM information is available. Start and authorize Shizuku, then refresh.</string>
     <string name="feature_group_calling">Calling</string>
     <string name="feature_group_network">Network</string>
     <string name="feature_group_display">Display</string>
-    <string name="feature_group_advanced_overrides">Advanced overrides</string>
 
     <!-- Captive Portal -->
     <string name="captive_portal">Captive Portal</string>
@@ -98,7 +75,6 @@
     <string name="all_sim">All SIM</string>
 
     <!-- Features -->
-    <string name="features_config">Features for this apply</string>
     <string name="carrier_name">Carrier Name</string>
     <string name="carrier_name_desc">Customize the carrier name on lock screen and status bar; reset carrier configuration to restore</string>
     <string name="ims_user_agent">IMS User Agent</string>
@@ -163,21 +139,11 @@
     <string name="always_show_data_rat_icon_desc">Show 2G/3G/4G/5G even on Wi-Fi or with mobile data off. Behavior depends on the system and may use the default data SIM setting.</string>
 
     <!-- Button -->
-    <string name="apply_config">Apply</string>
-    <string name="reset_config">Reset</string>
 
 
     <!-- Messages -->
-    <string name="shizuku_not_running_msg">Shizuku is not running, please start Shizuku first</string>
-    <string name="shizuku_no_permission_msg">Please grant Shizuku permission</string>
-    <string name="phone_no_permission_msg">Please grant permission to read SIM card</string>
-    <string name="config_success_message">Configuration applied!</string>
     <string name="config_success_reset_message">Configuration reset!</string>
     <string name="config_failed">Configuration failed: %s</string>
-    <string name="load_config_history_success">Loaded saved configuration history</string>
-    <string name="load_config_default_success">Loaded default configuration</string>
-    <string name="update_shizuku">Please update Shizuku to the latest version</string>
-    <string name="sim_list_refresh">SIM list refreshed</string>
 
     <!-- Logcat -->
     <string name="export_logcat">Export logs</string>
@@ -186,10 +152,8 @@
 
     <!-- Persistent VoLTE -->
     <string name="persistent_volte_title">Persistent VoLTE (Experimental)</string>
-    <string name="persistent_volte_description">Takes effect immediately for this SIM. On compatible devices and carriers, VoLTE remains usable after a normal restart without starting Shizuku or opening TensorIMS.</string>
     <string name="persistent_volte_usage">You can still use Apply to enable 5G and other features. There is no need to uncheck VoLTE.</string>
     <string name="persistent_volte_select_sim">Select a single SIM to read or change these settings.</string>
-    <string name="persistent_volte_shizuku_required">Start and authorize Shizuku to read, enable or restore these settings.</string>
     <string name="persistent_volte_opt_in">VoLTE opt-in</string>
     <string name="persistent_volte_user_setting">VoLTE user setting</string>
     <string name="persistent_volte_registration">IMS registered (snapshot)</string>
@@ -198,8 +162,6 @@
     <string name="persistent_volte_enable">Enable</string>
     <string name="persistent_volte_restore">Restore original settings</string>
     <string name="persistent_volte_restore_note">Restore original settings returns VoLTE settings to their values before this feature was first enabled; it does not necessarily turn VoLTE off. Reset also restores saved settings for the selected active SIMs. Restore before uninstalling; uninstalling or clearing app data removes recovery records.</string>
-    <string name="persistent_volte_limits">This feature only preserves VoLTE settings. Extra 5G, VoWiFi and VoNR configuration set through Apply still needs Shizuku and must be applied again after a restart. Actual calls depend on the device, carrier and network.</string>
-    <string name="persistent_volte_update_note">System updates or SIM changes may reset VoLTE settings. If calls stop working, start and authorize Shizuku, select the affected SIM, enable this feature again and test a call.</string>
     <string name="persistent_volte_on">Yes</string>
     <string name="persistent_volte_off">No</string>
     <string name="persistent_volte_unknown">Unknown</string>
@@ -207,8 +169,6 @@
     <string name="persistent_volte_restored">Original VoLTE settings restored.</string>
 
     <!-- UX Additions -->
-    <string name="ims_draft_banner_title">Draft Configuration</string>
-    <string name="ims_draft_banner_desc">Switches below represent the configuration to be written in this operation, not the current system status. Tap \"Apply changes\" at the bottom to apply.</string>
     <string name="preset_recommended">Recommended</string>
     <string name="preset_china_5g">China 5G</string>
     <string name="preset_china_lte">China LTE</string>
@@ -231,15 +191,11 @@
     <string name="preset_huawei">Huawei</string>
     <string name="clear">Clear</string>
     <string name="paste">Paste</string>
-    <string name="danger_zone">Danger Zone</string>
-    <string name="danger_zone_desc">Irreversible operations that remove TensorIMS CarrierConfig overrides</string>
-    <string name="diagnostics_and_maintenance">Diagnostics &amp; Maintenance</string>
     <string name="ims_target_title">System configuration targets</string>
     <string name="ims_target_desc">Switches show whether system configuration allows a feature. See IMS status for actual availability. Tap Apply changes after editing.</string>
     <string name="ims_loaded">System configuration loaded</string>
     <string name="ims_reading">Reading system configuration…</string>
     <string name="ims_read_failed">Could not read configuration. Please retry.</string>
-    <string name="ims_shizuku_required">Start Shizuku and grant permission to read system configuration</string>
     <string name="ims_no_active_sim">No active SIM could be read. Refresh the SIM list and check Shizuku.</string>
     <string name="ims_sim_list_changed">The active SIM list changed. Reload configuration before applying.</string>
     <string name="ims_pending_changes">Unapplied changes</string>
@@ -253,7 +209,6 @@
     <string name="ims_some_targets_skipped">Some targets are unsupported, unreadable, or require a reset to restore and were skipped. Other changes are still pending.</string>
     <string name="ims_reset_only_group">Custom overrides (reset to restore)</string>
     <string name="ims_reset_required">These settings have no direct off switch, or their complete default parameters cannot be read. Use Reset carrier configuration below to clear all CarrierConfig overrides for the selected SIM and restore any backed-up persistent VoLTE settings.</string>
-    <string name="ims_open_reset">Reset carrier configuration</string>
     <string name="ims_string_reset_hint">Enter a nonempty custom value. To restore, use Reset carrier configuration at the bottom of this IMS configuration page. Empty text does not restore a value.</string>
     <string name="ims_choice_current">Current: %1$s</string>
     <string name="ims_choice_other">Other system value (%1$d)</string>
@@ -270,5 +225,4 @@
     <string name="app_settings">App settings</string>
     <string name="app_language">Language</string>
     <string name="app_language_auto">Auto (follow system)</string>
-    <string name="app_language_summary">Choose the display language for this app. Changes apply immediately.</string>
 </resources>

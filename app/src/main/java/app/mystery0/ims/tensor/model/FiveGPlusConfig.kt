@@ -25,14 +25,6 @@ object FiveGPlusConfig {
 
     val additionalNrAdvancedBands = intArrayOf(1, 3, 8, 28, 41, 78, 79)
 
-    val readKeys: List<String> = listOf(
-        KEY_NR_ADVANCED_THRESHOLD_BANDWIDTH_KHZ,
-        KEY_INCLUDE_LTE_FOR_NR_ADVANCED_THRESHOLD_BANDWIDTH,
-        KEY_ADDITIONAL_NR_ADVANCED_BANDS,
-        KEY_5G_ICON_CONFIGURATION,
-        KEY_NR_ADVANCED_CAPABLE_PCO_ID,
-    )
-
     fun putOverrides(bundle: Bundle) {
         bundle.putInt(
             KEY_NR_ADVANCED_THRESHOLD_BANDWIDTH_KHZ,
@@ -43,20 +35,5 @@ object FiveGPlusConfig {
         bundle.putString(KEY_5G_ICON_CONFIGURATION, NR_ICON_CONFIGURATION)
         // 取消运营商 PCO gate，避免其阻止系统进入 NR Advanced 图标状态。
         bundle.putInt(KEY_NR_ADVANCED_CAPABLE_PCO_ID, 0)
-    }
-
-    fun matchesOverrides(bundle: Bundle): Boolean {
-        return bundle.getInt(
-            KEY_NR_ADVANCED_THRESHOLD_BANDWIDTH_KHZ,
-            Int.MIN_VALUE
-        ) == NR_ADVANCED_THRESHOLD_BANDWIDTH_KHZ &&
-            !bundle.getBoolean(
-                KEY_INCLUDE_LTE_FOR_NR_ADVANCED_THRESHOLD_BANDWIDTH,
-                true
-            ) &&
-            bundle.getIntArray(KEY_ADDITIONAL_NR_ADVANCED_BANDS)
-                ?.contentEquals(additionalNrAdvancedBands) == true &&
-            bundle.getString(KEY_5G_ICON_CONFIGURATION) == NR_ICON_CONFIGURATION &&
-            bundle.getInt(KEY_NR_ADVANCED_CAPABLE_PCO_ID, Int.MIN_VALUE) == 0
     }
 }

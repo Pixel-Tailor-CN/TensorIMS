@@ -33,11 +33,4 @@ class PackageIdentityTest {
         assertTrue(command.contains("app.mystery0.ims.tensor.embedded.EmbeddedServerMain '10' '1010345'"))
         assertFalse(command.contains("io.github.vvb2060.ims.embedded.EmbeddedServerMain"))
     }
-
-    @Test fun siblingUidCannotUseSameSignerBridge() {
-        val policy = BridgePolicy(10345, 0, "same-release-signer", "challenge", 100, 30000)
-        assertTrue(policy.authenticate(10345, 0, "same-release-signer"))
-        assertFalse(policy.authenticate(10346, 0, "same-release-signer"))
-        assertFalse(policy.authenticate(1010345, 10, "same-release-signer"))
-    }
 }

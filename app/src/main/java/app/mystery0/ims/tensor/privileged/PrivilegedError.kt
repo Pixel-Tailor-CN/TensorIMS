@@ -25,12 +25,3 @@ fun Throwable.toPrivilegedErrorMessage(): String {
     val name = root.javaClass.simpleName.ifBlank { root.javaClass.name }
     return root.message?.takeIf { it.isNotBlank() }?.let { "$name: $it" } ?: name
 }
-
-/**
- * 判断 CarrierConfig 写入失败是否属于可由 Broker 路径重试的权限错误。
- */
-fun isCarrierConfigPermissionError(message: String): Boolean {
-    return message.contains("SecurityException", ignoreCase = true) ||
-        message.contains("android.permission.MODIFY_PHONE_STATE", ignoreCase = true) ||
-        message.contains("No permission to write to carrier config", ignoreCase = true)
-}

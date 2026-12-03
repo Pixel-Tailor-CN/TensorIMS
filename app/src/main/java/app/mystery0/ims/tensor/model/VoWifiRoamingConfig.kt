@@ -7,14 +7,9 @@ object VoWifiRoamingConfig {
     const val KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_ENABLED_BOOL =
         "carrier_default_wfc_ims_roaming_enabled_bool"
 
-    fun overrideValue(enabled: Boolean): Boolean? = if (enabled) true else null
-
     fun putOverride(bundle: Bundle, enabled: Boolean) {
-        overrideValue(enabled)?.let {
-            bundle.putBoolean(KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_ENABLED_BOOL, it)
+        if (enabled) {
+            bundle.putBoolean(KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_ENABLED_BOOL, true)
         }
     }
-
-    fun isEnabled(bundle: Bundle): Boolean =
-        bundle.getBoolean(KEY_CARRIER_DEFAULT_WFC_IMS_ROAMING_ENABLED_BOOL, false)
 }

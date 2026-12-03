@@ -32,8 +32,6 @@ object LogcatRepository {
     private var capture: Capture? = null
     private val cursor = LogReadCursor()
 
-    fun isCapturing(): Boolean = synchronized(lock) { capture != null }
-
     fun setAutomaticCapture(enabled: Boolean) = synchronized(lock) {
         automatic = enabled
         reconcile()

@@ -89,20 +89,6 @@ private val darkScheme = darkColorScheme(
     surfaceContainerHighest = surfaceContainerHighestDark,
 )
 
-enum class ColorSchemeSource {
-    DYNAMIC_LIGHT,
-    DYNAMIC_DARK,
-    STATIC_LIGHT,
-    STATIC_DARK,
-}
-
-fun selectColorSchemeSource(darkTheme: Boolean, dynamicColor: Boolean): ColorSchemeSource = when {
-    dynamicColor && darkTheme -> ColorSchemeSource.DYNAMIC_DARK
-    dynamicColor -> ColorSchemeSource.DYNAMIC_LIGHT
-    darkTheme -> ColorSchemeSource.STATIC_DARK
-    else -> ColorSchemeSource.STATIC_LIGHT
-}
-
 @Composable
 fun TensorIMSTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -110,11 +96,11 @@ fun TensorIMSTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val colorScheme = when (selectColorSchemeSource(darkTheme, dynamicColor)) {
-        ColorSchemeSource.DYNAMIC_LIGHT -> dynamicLightColorScheme(context)
-        ColorSchemeSource.DYNAMIC_DARK -> dynamicDarkColorScheme(context)
-        ColorSchemeSource.STATIC_LIGHT -> lightScheme
-        ColorSchemeSource.STATIC_DARK -> darkScheme
+    val colorScheme = when {
+        dynamicColor && darkTheme -> dynamicDarkColorScheme(context)
+        dynamicColor -> dynamicLightColorScheme(context)
+        darkTheme -> darkScheme
+        else -> lightScheme
     }
 
     MaterialExpressiveTheme(

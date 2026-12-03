@@ -55,11 +55,6 @@ fun canConfirmModeChoice(
 ): Boolean = target != null && target != BackendMode.UNSET && target != status.mode &&
     backendUiActions(status, actionInProgress, businessBusy).canChooseMode
 
-fun parseAdbPort(text: String): Int? = text.takeIf { it.isNotEmpty() && it.all { char -> char in '0'..'9' } }
-    ?.toIntOrNull()?.takeIf { it in 1..65535 }
-
-fun validPairingCode(text: String): Boolean = text.length == 6 && text.all { it in '0'..'9' }
-
 fun canConfirmPersistentRecovery(
     status: BackendStatus,
     runtimeAllowsRecovery: Boolean,

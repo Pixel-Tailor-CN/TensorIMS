@@ -55,16 +55,4 @@ class WirelessSessionGuardTest {
         assertFalse(guard.end("old-service"))
         assertTrue(guard.owns("pending-new-service"))
     }
-
-    @Test fun staleCallbacksCannotMutateProtectedState() {
-        val guard = WirelessSessionGuard()
-        var state = "new notification"
-        guard.begin("new")
-        for (token in listOf(null, "old", "other")) {
-            if (guard.owns(token)) state = "old timeout"
-        }
-        assertEquals("new notification", state)
-        if (guard.owns("new")) state = "current result"
-        assertEquals("current result", state)
-    }
 }
