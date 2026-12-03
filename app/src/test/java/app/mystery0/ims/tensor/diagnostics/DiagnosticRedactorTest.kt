@@ -54,6 +54,31 @@ class DiagnosticRedactorTest {
     }
 
     @Test
+    fun redactsIpAddressesLaunchArgsAndExtraPhoneFieldsWithoutBreakingSystemMasks() {
+        val line = "12-03 15:37:24.592 LinkAddresses:[10.194.167.146/24, 2408:8568:320:7324:18ed:a033:a05c:f5b0/64, 127.0.0.1, ::1, 0.0.0.0] " +
+            "mCi=[****] mPci=[****] numberFromCarrier=13800138000 numberFromIms=+8613900139000 numberFromTs43=13700137000 " +
+            "version=4.0.5.r258.35e49ab4"
+        val redacted = DiagnosticRedactor.redactLine(line)
+
+        assertFalse(redacted.text.contains("10.194.167.146"))
+        assertFalse(redacted.text.contains("2408:8568"))
+        assertFalse(redacted.text.contains("13800138000"))
+        assertFalse(redacted.text.contains("13900139000"))
+        assertFalse(redacted.text.contains("13700137000"))
+        assertTrue(redacted.text.contains("15:37:24.592"))
+        assertTrue(redacted.text.contains("127.0.0.1"))
+        assertTrue(redacted.text.contains("::1"))
+        assertTrue(redacted.text.contains("0.0.0.0"))
+        assertTrue(redacted.text.contains("mCi=[****] mPci=[****]"))
+        assertTrue(redacted.text.contains("version=4.0.5.r258.35e49ab4"))
+
+        val launchLine = "adbd: shell: /system/bin/app_process app.mystery0.ims.tensor.embedded.EmbeddedServerMain secret-challenge-123"
+        val launchRedacted = DiagnosticRedactor.redactLine(launchLine)
+        assertFalse(launchRedacted.text.contains("secret-challenge-123"))
+        assertTrue(launchRedacted.text.contains("EmbeddedServerMain <REDACTED_ARGS>"))
+    }
+
+    @Test
     fun redactsSipUriUserWhilePreservingCarrierDomain() {
         val line = "REGISTER sip:460001234567890@ims.mnc000.mcc460.3gppnetwork.org SIP/2.0 -> 403 Forbidden"
 

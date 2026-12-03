@@ -22,9 +22,9 @@ object DiagnosticRedactor {
         """(?i)\b(iccid|mIccId|simSerialNumber|cardId|cardString|mCardString)(\s*[=:]\s*["']?)([0-9A-Fa-f]{7,24})(["']?)""",
     )
 
-    // 其余个人身份、号码与精确基站定位字段整体替换。
+    // 其余个人身份、号码与精确基站定位字段整体替换（兼容旧版 Android 明文 numberFromCarrier/Ims/Ts43）。
     private val fullRedactKeyRegex = Regex(
-        """(?i)\b(imei|mImei|imeiSv|mImeiSv|meid|mMeid|esn|mEsn|deviceId|phoneNumber|line1Number|mLine1Number|msisdn|mMsisdn|mdn|mNumber|eid|mEid|gid1|mGid1|nai|impu|impi|latitude|mLatitude|longitude|mLongitude|mCi|mCid|mLac|mPci|mTac|mNci)(\s*[=:]\s*["']?)([^\s,;}\]"']{1,64})(["']?)""",
+        """(?i)\b(imei|mImei|imeiSv|mImeiSv|meid|mMeid|esn|mEsn|deviceId|phoneNumber|line1Number|mLine1Number|msisdn|mMsisdn|mdn|mNumber|numberFromCarrier|numberFromIms|numberFromTs43|eid|mEid|gid1|mGid1|nai|impu|impi|latitude|mLatitude|longitude|mLongitude|mCi|mCid|mLac|mPci|mTac|mNci)(\s*[=:]\s*["']?)([^\s,;}\]"']{1,64})(["']?)""",
     )
 
     // SubscriptionInfo.toString() 中的 number= 字段；仅匹配电话号码形态避免误伤普通计数字段。
@@ -47,6 +47,21 @@ object DiagnosticRedactor {
         """(?i)\b(tel:)(\+?[0-9][0-9-]{4,20})""",
     )
 
+    // 内置服务与电脑启动器命令行参数（避免在 adbd 日志中暴露一次性挑战值或启动令牌）。
+    private val embeddedLaunchRegex = Regex(
+        """\b(EmbeddedServerMain|ComputerBootstrapMain)\b.*""",
+    )
+
+    // 非回环/非全零 IPv4 地址；前后边界排除版本号（如 4.0.5.r258）与构建号。
+    private val ipv4Regex = Regex(
+        """(?<![0-9A-Za-z._-])((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})(?![0-9A-Za-z.])""",
+    )
+
+    // 标准与压缩形式 IPv6 地址（至少 3 个冒号或含双冒号且带十六进制段，不误伤 HH:mm:ss 时间戳）。
+    private val ipv6Regex = Regex(
+        """(?<![0-9A-Fa-f:])((?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{0,4}|(?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f:]{1,30}|::[0-9A-Fa-f:]{1,30})(?![0-9A-Fa-f:])""",
+    )
+
     // 独立出现的 32 位 eUICC EID。
     private val standaloneEidRegex = Regex(
         """(?<![0-9A-Za-z])(890[0-9]{29})(?!\d)""",
@@ -63,10 +78,16 @@ object DiagnosticRedactor {
     )
 
     private val ignorableValues = setOf("null", "none", "unknown", "unavailable", "<redacted>", "***")
+    private val safeIps = setOf("127.0.0.1", "0.0.0.0", "::1", "::")
 
     fun redactLine(line: String): Result {
         var count = 0
         var current = line
+
+        current = embeddedLaunchRegex.replace(current) { match ->
+            count++
+            "${match.groupValues[1]} <REDACTED_ARGS>"
+        }
 
         current = sipUriRegex.replace(current) { match ->
             val scheme = match.groupValues[1]
@@ -115,7 +136,7 @@ object DiagnosticRedactor {
             val sep = match.groupValues[2]
             val value = match.groupValues[3]
             val tail = match.groupValues[4]
-            if (value.lowercase() in ignorableValues || value.startsWith("<REDACTED", ignoreCase = true)) {
+            if (isAlreadySafeOrRedacted(value)) {
                 match.value
             } else {
                 count++
@@ -147,7 +168,35 @@ object DiagnosticRedactor {
             "<REDACTED_PHONE>"
         }
 
+        current = ipv4Regex.replace(current) { match ->
+            val ip = match.groupValues[1]
+            if (ip in safeIps) {
+                match.value
+            } else {
+                count++
+                "<REDACTED_IP>"
+            }
+        }
+
+        current = ipv6Regex.replace(current) { match ->
+            val ip = match.groupValues[1]
+            if (ip.lowercase() in safeIps || ip.all { it == ':' }) {
+                match.value
+            } else {
+                count++
+                "<REDACTED_IP>"
+            }
+        }
+
         return Result(current, count)
+    }
+
+    private fun isAlreadySafeOrRedacted(value: String): Boolean {
+        val lower = value.lowercase()
+        return lower in ignorableValues ||
+            lower.startsWith("<redacted") ||
+            lower.startsWith("[*") ||
+            lower.contains("***")
     }
 
     fun redactStream(

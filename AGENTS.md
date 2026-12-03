@@ -149,7 +149,7 @@ TensorIMS 是一个面向 Google Pixel Tensor 设备的 Android 应用，用于�
 
 - 应用设置通过首页右上角齿轮进入；语言使用 Android 13+ LocaleManager 持久化，空语言列表表示跟随系统，与系统应用语言设置同步；选择器语言列表读取 `locales_config.xml`，新增语言必须同时提供相应翻译资源。
 - 应用设置集中管理主题（默认跟随系统）、语言单选确认、诊断报告导出入口及版本/官网/Telegram 信息。主题保存在独立 `app_settings` 偏好中，两包分别保存。
-- 诊断报告导出替代原应用内实时日志查看与常驻自动日志记录：点击后按后端状态弹出确认弹窗（后端未就绪时弹出警示确认框提示可能缺失关键系统/基带日志，允许用户选择“仍然导出”）；后端就绪时经双模式固定只读流式通道采集 `logcat -b main,system,radio -d`、`dumpsys carrier_config/phone/isub/telephony.registry` 及当前 SIM/IMS/APN 摘要，全量内容经 `DiagnosticRedactor` 自动脱敏后打包为 ZIP 分享；单项失败或后端未就绪/恢复态均不阻断打包。
+- 诊断报告导出替代原应用内实时日志查看与常驻自动日志记录：点击后按后端状态弹出确认弹窗（后端未就绪时弹出警示确认框提示可能缺失关键系统/基带日志，允许用户选择“仍然导出”）；后端就绪时经双模式固定只读流式通道采集 `logcat -b radio -d`、`dumpsys carrier_config/phone/isub/telephony.registry` 及当前 SIM/IMS/APN 摘要，全量内容经 `DiagnosticRedactor` 自动脱敏后打包为 ZIP 分享；单项失败或后端未就绪/恢复态均不阻断打包。
 
 - 首页承担设备/Shizuku 状态、SIM 选择、IMS 状态入口、功能分类导航和自动恢复开关。特权模式入口归入设备卡，不与业务分类并列；单卡紧凑展示并绑定真实 subId，多卡保留所有 SIM 批量配置选择。IMS 状态使用底部面板，面板内按单卡读取、刷新及二次确认重启，不把能力推断当作实际注册技术。
 - IMS 配置页面以实时 CarrierConfig 初始化目标草稿，区分已读取、待应用、应用核对和失败状态；按“通话 / 网络 / 显示 / 自定义覆盖（恢复需重置）”分组，应用配置仍是主操作。预设与历史仅修改草稿，重新读取前确认丢弃未应用修改。

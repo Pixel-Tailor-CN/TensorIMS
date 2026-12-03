@@ -8,10 +8,10 @@ enum class DiagnosticStreamTarget(
     val timeoutMs: Long,
     val maxBytes: Int,
 ) {
-    SYSTEM_RADIO_LOGCAT(
+    RADIO_LOGCAT(
         id = 1,
-        fileName = "system_radio_logcat.txt",
-        command = listOf("logcat", "-b", "main,system,radio", "-d", "-v", "threadtime", "-t", "5000"),
+        fileName = "radio_logcat.txt",
+        command = listOf("logcat", "-b", "radio", "-d", "-v", "threadtime", "-t", "5000"),
         timeoutMs = 8_000L,
         maxBytes = 4 * 1024 * 1024,
     ),
