@@ -89,18 +89,49 @@ object TargetConfigMapper {
         else -> enabledValues(feature).keys
     }
 
+    /** 单项回读差异，供诊断日志区分“完全未生效”与“个别键不匹配”。 */
+    data class KeyMismatch(val key: String, val expected: Any, val actual: Any?)
+
     fun equivalent(first: Any?, second: Any?): Boolean = when {
         first is IntArray && second is IntArray -> first.contentEquals(second)
         else -> first == second
     }
 
+    private fun keyMatches(key: String, actual: Any?, expected: Any): Boolean =
+        if (key == NR_KEY && actual is IntArray && expected is IntArray) actual.sorted() == expected.sorted()
+        else equivalent(actual, expected)
+
     /** NR 可用性数组只表达集合语义，[2, 1] 与 [1, 2] 视为一致；其他数组参数保持顺序敏感。 */
     fun matches(values: Map<String, Any>, expected: Map<String, Any>): Boolean =
-        expected.all { (key, value) ->
+        expected.all { (key, value) -> keyMatches(key, values[key], value) }
+
+    fun mismatches(values: Map<String, Any>, expected: Map<String, Any>): List<KeyMismatch> =
+        expected.entries.mapNotNull { (key, value) ->
             val actual = values[key]
-            if (key == NR_KEY && actual is IntArray && value is IntArray) actual.sorted() == value.sorted()
-            else equivalent(actual, value)
+            if (keyMatches(key, actual, value)) null else KeyMismatch(key, value, actual)
         }
+
+    /** 对比写入前后的原始快照，确认目标键中实际发生过变化的键集合。 */
+    fun changedKeys(before: Map<String, Any>, after: Map<String, Any>, keys: Set<String>): List<String> =
+        keys.filter { key -> !equivalent(before[key], after[key]) }
+
+    fun formatValue(value: Any?): String = when (value) {
+        null -> "missing"
+        is IntArray -> "${value.contentToString()}(IntArray)"
+        is String -> {
+            val truncated = if (value.length > 80) value.take(80) + "...(len=${value.length})" else value
+            "\"$truncated\"(String)"
+        }
+        else -> "$value(${value.javaClass.simpleName})"
+    }
+
+    fun describeMismatches(
+        before: Map<String, Any>,
+        after: Map<String, Any>,
+        expected: Map<String, Any>,
+    ): String = mismatches(after, expected).joinToString("; ") { diff ->
+        "${diff.key}[before=${formatValue(before[diff.key])}, after=${formatValue(diff.actual)}, expected=${formatValue(diff.expected)}]"
+    }
 
     /**
      * 实际数组映射为模式：已知组合不区分顺序；其他组合不强行归入选项，以负数位掩码（按位取反）原样保留元素，

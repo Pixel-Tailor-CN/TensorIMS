@@ -68,6 +68,7 @@ import app.mystery0.ims.tensor.model.ImsEditorState
 import app.mystery0.ims.tensor.model.ShizukuStatus
 import app.mystery0.ims.tensor.model.SimSelection
 import app.mystery0.ims.tensor.model.imsConfigPreset
+import app.mystery0.ims.tensor.privilege.ConnectionState
 import app.mystery0.ims.tensor.ui.components.CarrierConfigChoiceDialog
 import app.mystery0.ims.tensor.ui.components.TargetFeatureSection
 
@@ -75,6 +76,7 @@ import app.mystery0.ims.tensor.ui.components.TargetFeatureSection
 fun ImsConfigScreen(
     selectedSim: SimSelection?,
     shizukuStatus: ShizukuStatus,
+    backendConnection: ConnectionState,
     isOperationInProgress: Boolean,
     state: ImsEditorState,
     customPreset: Map<Feature, FeatureValue>?,
@@ -88,6 +90,7 @@ fun ImsConfigScreen(
     onApply: () -> Unit,
     backendEpoch: Long,
     onReset: (SimSelection) -> Unit,
+    onOpenBackendSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
     var editingFeature by remember(selectedSim?.subId, backendEpoch, shizukuStatus) { mutableStateOf<Feature?>(null) }
@@ -97,6 +100,7 @@ fun ImsConfigScreen(
     var confirmDeleteCustomPreset by remember(selectedSim?.subId, backendEpoch, shizukuStatus) { mutableStateOf(false) }
     var explainReset by remember(selectedSim?.subId, backendEpoch, shizukuStatus) { mutableStateOf(false) }
     val sameSelection = state.subId == selectedSim?.subId
+    val recoveryRequired = backendConnection == ConnectionState.RECOVERY_REQUIRED
     val ready = sameSelection && state.ready && shizukuStatus == ShizukuStatus.READY
     val canEdit = ready && !state.applying && !isOperationInProgress
     val showApplyPanel = sameSelection && (state.edits.isNotEmpty() || state.applying)
@@ -151,6 +155,7 @@ fun ImsConfigScreen(
                     Text(stringResource(R.string.ims_target_desc), style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(when {
                         selectedSim == null -> R.string.select_sim_first
+                        recoveryRequired -> R.string.ims_backend_recovery_required
                         shizukuStatus != ShizukuStatus.READY -> R.string.backend_required
                         state.loading || !sameSelection -> R.string.ims_reading
                         state.applying -> R.string.ims_applying
@@ -158,7 +163,7 @@ fun ImsConfigScreen(
                         state.edits.isNotEmpty() -> R.string.ims_pending_changes
                         state.applied -> R.string.ims_verified
                         else -> R.string.ims_loaded
-                    }), color = MaterialTheme.colorScheme.primary)
+                    }), color = if (recoveryRequired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                 }
             }
             if (sameSelection) {
@@ -166,6 +171,14 @@ fun ImsConfigScreen(
                 state.notice?.let { Text(stringResource(it), modifier = Modifier.padding(horizontal = 16.dp)) }
             }
             if (!ready) {
+                if (shizukuStatus != ShizukuStatus.READY) {
+                    TextButton(
+                        onClick = onOpenBackendSettings,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    ) {
+                        Text(stringResource(if (recoveryRequired) R.string.backend_review_recovery else R.string.backend_settings))
+                    }
+                }
                 TextButton(onClick = onRetryRead, enabled = selectedSim != null &&
                     shizukuStatus == ShizukuStatus.READY && !state.loading && !isOperationInProgress) {
                     Text(stringResource(R.string.ims_reload))

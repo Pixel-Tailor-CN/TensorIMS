@@ -197,6 +197,7 @@ class MainActivity : BaseActivity() {
                 ImsConfigScreen(
                     selectedSim = selectedSim,
                     shizukuStatus = shizukuStatus,
+                    backendConnection = backendStatus.connection,
                     isOperationInProgress = isOperationInProgress,
                     state = editorState,
                     customPreset = customPreset,
@@ -217,6 +218,7 @@ class MainActivity : BaseActivity() {
                             }
                         }
                     },
+                    onOpenBackendSettings = { navigate(TensorImsRoutes.BACKEND_SETTINGS) },
                     onBack = onBack,
                 )
             }

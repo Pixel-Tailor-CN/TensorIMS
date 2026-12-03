@@ -4,14 +4,17 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.os.Bundle
 import android.os.SystemClock
+import android.telephony.CarrierConfigManager
 import android.telephony.SubscriptionManager
 import android.util.Log
 import app.mystery0.ims.tensor.bridge.BridgeProtocol
 import app.mystery0.ims.tensor.bridge.CarrierBatchAdapter
 import app.mystery0.ims.tensor.bridge.CarrierBatchRunner
-import app.mystery0.ims.tensor.bridge.CarrierVerification
-import app.mystery0.ims.tensor.bridge.CarrierWriteProgress
+import app.mystery0.ims.tensor.bridge.CarrierReadbackMismatchException
 import app.mystery0.ims.tensor.bridge.CarrierResetCompletionPolicy
+import app.mystery0.ims.tensor.bridge.CarrierVerification
+import app.mystery0.ims.tensor.bridge.CarrierWriteFailurePolicy
+import app.mystery0.ims.tensor.bridge.CarrierWriteProgress
 import app.mystery0.ims.tensor.R
 import app.mystery0.ims.tensor.model.TargetConfigMapper
 
@@ -38,10 +41,19 @@ internal fun SessionInstrumentation.applyLegacyConfiguration(arguments: Bundle) 
         require(targets.isNotEmpty()) { "No active SIM available" }
         val identities = targets.associateWith { requireExpectedIdentity(it) }
         val readers = targets.associateWith { TargetConfigurationReader(context, it) }
+        val beforeRaws = mutableMapOf<Int, Map<String, Any>>()
+        Log.i(
+            "LegacyConfiguration",
+            "Legacy apply start: reset=$reset, targets=$targets, keys=${expected.keys.joinToString(",")}",
+        )
         val values = if (reset) null else carrierValues(expected)
         val adapter = object : CarrierBatchAdapter {
             override fun identity(subId: Int) = readers.getValue(subId).identity()
-            override fun alreadyMatches(subId: Int) = TargetConfigMapper.matches(readers.getValue(subId).raw(), expected)
+            override fun alreadyMatches(subId: Int): Boolean {
+                val raw = readers.getValue(subId).raw()
+                beforeRaws[subId] = raw
+                return TargetConfigMapper.matches(raw, expected)
+            }
             override fun write(subId: Int) = invokeCarrierOverride(readers.getValue(subId).manager, subId, values)
             override fun verify(subId: Int, resetting: Boolean): CarrierVerification {
                 val reader = readers.getValue(subId)
@@ -63,7 +75,26 @@ internal fun SessionInstrumentation.applyLegacyConfiguration(arguments: Bundle) 
         unverifiedResetIds = outcome.unverifiedResetIds
         completedReset = CarrierResetCompletionPolicy.completedWithoutRemovalProof(reset, targets.toSet(),
             verified, unverifiedResetIds, outcome.failure != null)
-        outcome.failure?.let { throw it }
+        outcome.failure?.let { failed ->
+            if (failed is CarrierReadbackMismatchException && !reset) {
+                val failedSubId = targets.firstOrNull { it !in verified }
+                if (failedSubId != null) {
+                    val before = beforeRaws[failedSubId].orEmpty()
+                    val after = runCatching { readers.getValue(failedSubId).raw() }.getOrDefault(emptyMap())
+                    val diffs = TargetConfigMapper.mismatches(after, expected)
+                    val changed = TargetConfigMapper.changedKeys(before, after, expected.keys)
+                    val summary = TargetConfigMapper.describeMismatches(before, after, expected)
+                    Log.w(
+                        "LegacyConfiguration",
+                        "Read-back mismatch: subId=$failedSubId, matched=${expected.size - diffs.size}/${expected.size}, " +
+                            "changedAfterWrite=${changed.size}/${expected.size}, " +
+                            "carrierConfigVersion=${after[CarrierConfigManager.KEY_CARRIER_CONFIG_VERSION_STRING]}, " +
+                            "diffs=[$summary]",
+                    )
+                }
+            }
+            throw failed
+        }
     }
     // 已完成请求也不能冒充删除已核验；独立结果码让 Runtime 区分业务提示与安全恢复态。
     result.putBoolean(ImsModifier.BUNDLE_RESULT, failure == null && !completedReset)
@@ -78,13 +109,18 @@ internal fun SessionInstrumentation.applyLegacyConfiguration(arguments: Bundle) 
         Log.i("LegacyConfiguration", "Carrier reset request completed without removal proof")
     }
     if (failure != null) {
-        Log.e("LegacyConfiguration", "Carrier configuration result is not successful", failure)
-        val message = if (resetRequested && progress.uncertainOnFailure) {
+        if (failure is CarrierReadbackMismatchException) {
+            Log.w("LegacyConfiguration", "Carrier configuration read-back did not match: ${failure.message}")
+        } else {
+            Log.e("LegacyConfiguration", "Carrier configuration result is not successful", failure)
+        }
+        val errorCode = CarrierWriteFailurePolicy.errorCode(progress, failure)
+        val message = if (resetRequested && errorCode == "OPERATION_INDETERMINATE") {
             "已尝试清除运营商配置覆盖，但系统没有提供可独立核验的删除完成证据，未记为重置成功。请先核对当前配置，自动恢复保持暂停。"
         } else failure.toPrivilegedErrorMessage()
         result.putString(ImsModifier.BUNDLE_RESULT_MSG, message)
         result.putString(BridgeProtocol.MESSAGE, message)
-        if (progress.uncertainOnFailure) result.putString(BridgeProtocol.ERROR_CODE, "OPERATION_INDETERMINATE")
+        if (errorCode != null) result.putString(BridgeProtocol.ERROR_CODE, errorCode)
         else if (progress.retryAllowed) result.putBoolean(BridgeProtocol.BROKER_RETRY_ALLOWED, true)
     }
     finish(Activity.RESULT_OK, result)

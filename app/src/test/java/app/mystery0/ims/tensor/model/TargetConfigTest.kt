@@ -566,4 +566,52 @@ class TargetConfigTest {
             extractCustomPresetTargets(withExplicitStrings, savedHistory),
         )
     }
+
+    @Test
+    fun `回读差异诊断区分未变化与部分变化且兼容无序 NR 数组`() {
+        val before = mapOf<String, Any>(
+            "carrier_volte_available_bool" to false,
+            nrKey to intArrayOf(1),
+            "5g_icon_configuration_string" to "old",
+        )
+        val after = mapOf<String, Any>(
+            "carrier_volte_available_bool" to false,
+            nrKey to intArrayOf(2, 1),
+            "5g_icon_configuration_string" to "new",
+        )
+        val expected = mapOf<String, Any>(
+            "carrier_volte_available_bool" to true,
+            nrKey to intArrayOf(1, 2),
+            "5g_icon_configuration_string" to "expected",
+        )
+        val diffs = TargetConfigMapper.mismatches(after, expected)
+        assertEquals(listOf("carrier_volte_available_bool", "5g_icon_configuration_string"), diffs.map { it.key })
+        assertEquals(setOf(nrKey, "5g_icon_configuration_string"),
+            TargetConfigMapper.changedKeys(before, after, expected.keys).toSet())
+        val desc = TargetConfigMapper.describeMismatches(before, after, expected)
+        assertTrue(desc.contains("carrier_volte_available_bool[before=false(Boolean), after=false(Boolean), expected=true(Boolean)]"))
+        assertTrue(desc.contains("5g_icon_configuration_string[before=\"old\"(String), after=\"new\"(String), expected=\"expected\"(String)]"))
+        assertFalse(desc.contains(nrKey))
+    }
+
+    @Test
+    fun `应用失败时仅用同身份完整回读快照刷新基线`() {
+        val recovery = mapOf(Feature.VOLTE to ConfigRecovery.SWITCH)
+        val original = TargetConfigSnapshot(1, "id-1", mapOf(Feature.VOLTE to bool(false)), recovery = recovery)
+        val failedWithFreshBaseline = TargetConfigSnapshot(
+            subId = 1,
+            identity = "id-1",
+            values = mapOf(Feature.VOLTE to bool(true)),
+            error = "Read-back mismatch",
+            recovery = recovery,
+        )
+        val updated = mergedApplySnapshots(listOf(original), listOf(failedWithFreshBaseline))
+        assertEquals(listOf(failedWithFreshBaseline.copy(error = null)), updated)
+
+        val failedWithoutValues = TargetConfigSnapshot(1, "id-1", emptyMap(), error = "Timeout")
+        assertEquals(listOf(original), mergedApplySnapshots(listOf(original), listOf(failedWithoutValues)))
+
+        val failedWrongIdentity = failedWithFreshBaseline.copy(identity = "id-2")
+        assertEquals(listOf(original), mergedApplySnapshots(listOf(original), listOf(failedWrongIdentity)))
+    }
 }

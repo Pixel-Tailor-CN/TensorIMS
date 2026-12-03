@@ -7,6 +7,7 @@ import android.telephony.SubscriptionInfo
 import android.util.Log
 import app.mystery0.ims.tensor.bridge.BridgeProtocol
 import app.mystery0.ims.tensor.bridge.CarrierResetCompletionPolicy
+import app.mystery0.ims.tensor.bridge.CarrierWriteFailurePolicy
 import app.mystery0.ims.tensor.ConfigurationRepository
 import app.mystery0.ims.tensor.embedded.EmbeddedConnection
 import app.mystery0.ims.tensor.model.TargetConfigProtocol
@@ -419,7 +420,21 @@ object PrivilegeRuntime {
                 return errorResult(args, "无法可靠保存重置恢复保护，请先恢复核对", "JOURNAL_FAILED")
             }
         }
-        if (outcome.result?.getString(BridgeProtocol.ERROR_CODE) == "OPERATION_INDETERMINATE") {
+        val resultErrorCode = outcome.result?.getString(BridgeProtocol.ERROR_CODE)
+        if (resultErrorCode == CarrierWriteFailurePolicy.READBACK_MISMATCH) {
+            Log.w(
+                TAG,
+                "Operation completed with read-back mismatch (non-blocking): " +
+                    "op=${record.operation}, mode=${record.mode}, subId=${record.subId}, " +
+                    "cleanupConfirmed=${outcome.result.getBoolean(BridgeProtocol.CLEANUP_CONFIRMED)}",
+            )
+        }
+        if (resultErrorCode == "OPERATION_INDETERMINATE") {
+            Log.w(
+                TAG,
+                "Operation entered recovery state: op=${record.operation}, mode=${record.mode}, " +
+                    "subId=${record.subId}, errorCode=$resultErrorCode",
+            )
             if (machine.status.connection != ConnectionState.RECOVERY_REQUIRED) recoveryReason = RecoveryReason.OUTCOME_UNKNOWN
             machine.uncertain(record.operationId, record.epoch)
             preferences().edit().putBoolean("restore_paused", true).commit()
@@ -440,6 +455,11 @@ object PrivilegeRuntime {
     }
 
     private fun markUnknown(record: OperationRecord, reason: RecoveryReason) {
+        Log.w(
+            TAG,
+            "Marking operation unknown (entering RECOVERY_REQUIRED): " +
+                "op=${record.operation}, mode=${record.mode}, subId=${record.subId}, reason=$reason",
+        )
         machine.uncertain(record.operationId, record.epoch)
         recoveryReason = reason
         recoveryConnection = null

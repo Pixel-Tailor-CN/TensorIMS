@@ -51,6 +51,7 @@
     <string name="backend_auto_restore_title">Auto-apply when the selected backend is ready</string>
     <string name="backend_auto_restore_description">Off by default. Applies saved configurations after the selected backend is ready and authorized. Does not pair, request root, start a service or change wireless debugging settings. Persistent VoLTE is not included.</string>
     <string name="backend_required">Connect and authorize the selected backend first</string>
+    <string name="ims_backend_recovery_required">Operations are paused for verification. Review the cause and next steps in Privilege mode.</string>
     <string name="backend_error_official">External Shizuku is unavailable. Start it in the external app, then refresh.</string>
     <string name="backend_error_permission">Shizuku permission has not been granted. You can request it again.</string>
     <string name="backend_error_pairing">Pairing is required or was revoked. Pair this app again.</string>

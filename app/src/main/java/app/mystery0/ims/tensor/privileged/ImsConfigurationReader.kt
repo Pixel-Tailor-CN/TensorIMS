@@ -1,8 +1,8 @@
 package app.mystery0.ims.tensor.privileged
 
 import android.app.Activity
-import android.app.Instrumentation
 import android.os.Bundle
+import android.util.Log
 import app.mystery0.ims.tensor.model.TargetConfigProtocol
 import app.mystery0.ims.tensor.model.TargetConfigSnapshot
 
@@ -21,7 +21,10 @@ class ImsConfigurationReader : SessionInstrumentation() {
         val failure = runWithShellPermissionDelegation("ImsConfigurationReader") {
             snapshot = TargetConfigurationReader(context, subId).snapshot()
         }
-        if (failure != null) snapshot = snapshot.copy(error = failure.toPrivilegedErrorMessage())
+        if (failure != null) {
+            Log.e("ImsConfigurationReader", "Read target configuration failed for subId=$subId", failure)
+            snapshot = snapshot.copy(error = failure.toPrivilegedErrorMessage())
+        }
         finish(Activity.RESULT_OK, TargetConfigurationReader.encode(snapshot))
     }
 }

@@ -12,6 +12,7 @@ import app.mystery0.ims.tensor.model.FeatureValue
 import app.mystery0.ims.tensor.model.ImsEditorState
 import app.mystery0.ims.tensor.model.TargetConfigSnapshot
 import app.mystery0.ims.tensor.model.extractCustomPresetTargets
+import app.mystery0.ims.tensor.model.mergedApplySnapshots
 import app.mystery0.ims.tensor.model.stageTargetEdits
 import app.mystery0.ims.tensor.model.commonValues
 import app.mystery0.ims.tensor.model.refreshedTargetState
@@ -46,10 +47,26 @@ class ImsConfigViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun load(subId: Int?, ready: Boolean, discardEdits: Boolean = false) {
         shizukuReady = ready
-        val previous = if (!discardEdits && _state.value.subId == subId) _state.value else ImsEditorState(subId = subId)
+        if (subId == null) {
+            ++generation
+            _state.value = ImsEditorState(subId = null)
+            return
+        }
+        val sameSelection = _state.value.subId == subId
+        if (!ready) {
+            if (!sameSelection) {
+                ++generation
+                _state.value = ImsEditorState(subId = subId)
+            } else if (!_state.value.applying) {
+                // 后端失联或进入恢复态时保留同卡草稿与错误详情，不把 loading 卡在 true，
+                // 也不在 apply() 收尾期间自增 generation 以免吞掉真实失败原因。
+                _state.value = _state.value.copy(loading = false)
+            }
+            return
+        }
+        val previous = if (!discardEdits && sameSelection) _state.value else ImsEditorState(subId = subId)
         val request = ++generation
         _state.value = previous.copy(loading = true, applying = false, applied = false, error = null)
-        if (!ready || subId == null) return
         viewModelScope.launch {
             try {
                 val snapshots = ConfigurationOperations.run {
@@ -147,9 +164,7 @@ class ImsConfigViewModel(private val app: Application) : AndroidViewModel(app) {
                 val failed = results.filter { it.error != null }
                 val complete = results.size == current.snapshots.size && failed.isEmpty()
                 _state.value = current.copy(
-                    snapshots = current.snapshots.map { original ->
-                        results.firstOrNull { it.subId == original.subId && it.error == null } ?: original
-                    },
+                    snapshots = mergedApplySnapshots(current.snapshots, results),
                     edits = if (complete) emptyMap() else targets,
                     applying = false,
                     applied = complete,

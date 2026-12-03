@@ -15,7 +15,7 @@ class BrokerRetryPolicyTest {
         assertTrue(BrokerRetryPolicy.allowed(true, true, null))
     }
     @Test fun unknownCleanupOrGlobalDelegationBusyOverrideRetryMarker() {
-        listOf("DELEGATION_BUSY", "CLEANUP_FAILED", "OPERATION_INDETERMINATE").forEach {
+        listOf("DELEGATION_BUSY", "CLEANUP_FAILED", "OPERATION_INDETERMINATE", "READBACK_MISMATCH").forEach {
             assertFalse(BrokerRetryPolicy.allowed(true, true, it))
         }
     }

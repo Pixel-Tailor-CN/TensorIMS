@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.os.RemoteException
 import android.os.ServiceManager
 import android.os.SystemClock
+import android.util.Log
 import app.mystery0.ims.tensor.bridge.BridgeProtocol
 import app.mystery0.ims.tensor.bridge.DelegationLease
 import app.mystery0.ims.tensor.bridge.IPrivilegeSession
@@ -66,15 +67,19 @@ open class ExplicitPrivilegeSession internal constructor(
     @Synchronized override fun beginDelegation(id: String) {
         authorize(id)
         check(!delegationStarted) { "REPLAY_REJECTED" }
+        val perms = permissions(operation)
         try {
-            asBackend { lease.begin { manager.startDelegateShellPermissionIdentity(identity.uid, permissions(operation)) } }
+            asBackend { lease.begin { manager.startDelegateShellPermissionIdentity(identity.uid, perms) } }
             delegationStarted = true
+            Log.d(TAG, "Started shell permission delegation: op=$operation, uid=${identity.uid}, permCount=${perms.size}")
         } catch (failure: RemoteException) {
+            Log.e(TAG, "Shell permission delegation failed with RemoteException: op=$operation, uid=${identity.uid}", failure)
             // 传输中断不能证明系统没有建立委托；不猜测归属，也不擅自清理。
             acquisitionUnknown = true
             failureCode = "OPERATION_INDETERMINATE"
             throw failure
         } catch (failure: SecurityException) {
+            Log.w(TAG, "Shell permission delegation rejected: op=$operation, uid=${identity.uid}, message=${failure.message}")
             if (failure.message.orEmpty().contains("one instrumentation", true)) {
                 failureCode = "DELEGATION_BUSY"
                 throw IllegalStateException("DELEGATION_BUSY")
@@ -126,6 +131,8 @@ open class ExplicitPrivilegeSession internal constructor(
         return asBackend { telephony.isImsRegistered(subId) }
     }
     companion object {
+        private const val TAG = "PrivilegeSession"
+
         /** 精确权限集合；不再使用 null 申请 shell 全权限。真机矩阵仍须验证各版本行为。 */
         private fun permissions(operation: OperationType): Array<String> = when (operation) {
             OperationType.READ_CAPTIVE_PORTAL -> emptyArray()

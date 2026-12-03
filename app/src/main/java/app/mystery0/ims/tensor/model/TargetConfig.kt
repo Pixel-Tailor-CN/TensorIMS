@@ -57,6 +57,22 @@ fun refreshedTargetState(previous: ImsEditorState, snapshots: List<TargetConfigS
     return if (sameIdentities) fresh.copy(edits = stageTargetEdits(fresh, previous.edits).edits) else fresh
 }
 
+/**
+ * 合并单次应用结果：成功卡采用新快照；失败卡若带回同身份完整系统回读（例如回读不匹配），
+ * 更新系统基线以反映当前实际值，同时由调用方保留草稿与错误提示。
+ */
+fun mergedApplySnapshots(
+    originals: List<TargetConfigSnapshot>,
+    results: List<TargetConfigSnapshot>,
+): List<TargetConfigSnapshot> = originals.map { original ->
+    val result = results.firstOrNull { it.subId == original.subId } ?: return@map original
+    if (result.error == null) return@map result
+    val hasValidBaseline = result.identity == original.identity &&
+        result.values.isNotEmpty() &&
+        result.recovery.keys.containsAll(result.values.keys)
+    if (hasValidBaseline) result.copy(error = null) else original
+}
+
 /** 不把已被系统或其他工具改动的旧目标重新纳入自动恢复。 */
 fun confirmedTargetHistory(
     previous: Map<Feature, FeatureValue>,

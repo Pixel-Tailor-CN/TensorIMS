@@ -167,10 +167,30 @@ class CarrierWriteProgress {
     fun writeAccepted() { check(dispatchPending); dispatchPending = false; acceptedWrites++ }
     fun permissionRejected() { check(dispatchPending); dispatchPending = false; permissionDenied = true }
     val retryAllowed: Boolean get() = permissionDenied && acceptedWrites == 0 && !dispatchPending
+    val hasPendingDispatch: Boolean get() = dispatchPending
     val uncertainOnFailure: Boolean get() = acceptedWrites > 0 || dispatchPending
 }
 
 class CarrierWritePermissionDenied(cause: Throwable) : Exception("Carrier configuration write permission denied", cause)
+
+/** 同一 SIM 身份下完成有界回读后仍与目标不一致，属于可观测业务失败而非后端失控。 */
+class CarrierReadbackMismatchException(
+    val mismatchedKeys: List<String> = emptyList(),
+    message: String = "Configuration read-back did not match; refresh or retry",
+) : IllegalStateException(message)
+
+/** 仅已确认终态且无清理异常的回读不匹配降级为非阻塞业务失败，绝不允许触发 Broker 重放。 */
+object CarrierWriteFailurePolicy {
+    const val READBACK_MISMATCH = "READBACK_MISMATCH"
+
+    fun errorCode(progress: CarrierWriteProgress, failure: Throwable): String? = when {
+        failure is CarrierReadbackMismatchException && !progress.hasPendingDispatch && failure.suppressed.isEmpty() ->
+            READBACK_MISMATCH
+        progress.uncertainOnFailure -> "OPERATION_INDETERMINATE"
+        else -> null
+    }
+}
+
 enum class CarrierVerification { VERIFIED, NOT_YET, UNPROVABLE }
 interface CarrierBatchAdapter {
     fun identity(subId: Int): String
@@ -212,7 +232,7 @@ class CarrierBatchRunner(private val now: () -> Long, private val pause: (Long) 
                         break
                     }
                     check(state != CarrierVerification.UNPROVABLE) { "Carrier write cannot be verified" }
-                    check(now() < deadline) { "Carrier configuration read-back did not match" }
+                    if (now() >= deadline) throw CarrierReadbackMismatchException(message = "Carrier configuration read-back did not match")
                     pause(150)
                 }
             }

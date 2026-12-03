@@ -51,6 +51,7 @@
     <string name="backend_auto_restore_title">所选后端就绪后自动应用配置</string>
     <string name="backend_auto_restore_description">默认关闭。仅在所选后端就绪并获得授权后应用已保存配置；不会配对、请求 root、启动服务或修改无线调试设置；不包含持久化 VoLTE。</string>
     <string name="backend_required">请先连接所选后端并完成授权</string>
+    <string name="ims_backend_recovery_required">操作已暂停等待核对，请先前往特权模式查看原因并完成核对</string>
     <string name="backend_error_official">外置 Shizuku 不可用，请在外置应用启动后刷新。</string>
     <string name="backend_error_permission">尚未获得 Shizuku 授权，可主动重新请求。</string>
     <string name="backend_error_pairing">尚未配对或配对已撤销，请重新为本应用配对。</string>

@@ -187,7 +187,30 @@ class BridgePolicyTest {
         }
         val progress = CarrierWriteProgress()
         val result = CarrierBatchRunner({ now }, { now += it }).run(listOf(1), mapOf(1 to "one"), false, adapter, progress)
-        assertNotNull(result.failure); assertTrue(result.verified.isEmpty()); assertTrue(progress.uncertainOnFailure)
+        assertTrue(result.failure is CarrierReadbackMismatchException)
+        assertTrue(result.verified.isEmpty())
+        assertTrue(progress.uncertainOnFailure)
+        assertFalse(progress.retryAllowed)
+        assertEquals(CarrierWriteFailurePolicy.READBACK_MISMATCH, CarrierWriteFailurePolicy.errorCode(progress, result.failure!!))
+    }
+
+    @Test fun readbackMismatchRemainsNonBlockingOnlyWhenCleanAndTerminal() {
+        val accepted = CarrierWriteProgress().apply { beginWrite(); writeAccepted() }
+        val mismatch = CarrierReadbackMismatchException(listOf("carrier_volte_available_bool"))
+        assertEquals(CarrierWriteFailurePolicy.READBACK_MISMATCH, CarrierWriteFailurePolicy.errorCode(accepted, mismatch))
+
+        val withCleanupError = CarrierReadbackMismatchException(listOf("carrier_volte_available_bool")).apply {
+            addSuppressed(IllegalStateException("CLEANUP_FAILED"))
+        }
+        assertEquals("OPERATION_INDETERMINATE", CarrierWriteFailurePolicy.errorCode(accepted, withCleanupError))
+
+        val pending = CarrierWriteProgress().apply { beginWrite() }
+        assertEquals("OPERATION_INDETERMINATE", CarrierWriteFailurePolicy.errorCode(pending, mismatch))
+
+        assertEquals("OPERATION_INDETERMINATE", CarrierWriteFailurePolicy.errorCode(accepted, IllegalStateException("SIM identity changed")))
+
+        val denied = CarrierWriteProgress().apply { beginWrite(); permissionRejected() }
+        assertNull(CarrierWriteFailurePolicy.errorCode(denied, CarrierWritePermissionDenied(SecurityException())))
     }
     @Test fun mergedResetSnapshotCannotProveOverrideRemoval() {
         var now = 0L
