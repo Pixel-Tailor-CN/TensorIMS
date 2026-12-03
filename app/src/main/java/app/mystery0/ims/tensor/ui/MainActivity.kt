@@ -236,7 +236,7 @@ class MainActivity : BaseActivity() {
                 val apnIpv6State by systemNetworkViewModel.apnIpv6State.collectAsStateWithLifecycle()
                 ApnIpv6Screen(
                     state = apnIpv6State,
-                    backendReady = backendStatus.isReady,
+                    backendReady = shizukuStatus == ShizukuStatus.READY,
                     onRefresh = systemNetworkViewModel::loadApnIpv6,
                     onEnable = systemNetworkViewModel::enableApnIpv6,
                     onRestore = systemNetworkViewModel::restoreApnIpv6,

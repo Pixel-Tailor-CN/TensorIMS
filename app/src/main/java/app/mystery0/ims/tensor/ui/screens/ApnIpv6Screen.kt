@@ -66,7 +66,7 @@ fun ApnIpv6Screen(
     val enabledMsg = stringResource(R.string.apn_ipv6_enabled_notice)
     val restoredMsg = stringResource(R.string.apn_ipv6_restored_notice)
 
-    LaunchedEffect(backendReady) {
+    LaunchedEffect(Unit) {
         onRefresh()
     }
 
