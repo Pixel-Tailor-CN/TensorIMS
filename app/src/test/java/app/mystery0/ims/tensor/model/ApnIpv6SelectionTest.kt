@@ -54,4 +54,14 @@ class ApnIpv6SelectionTest {
         assertFalse(ApnIpv6Selection.isDualStack("IPV4V6", "IP"))
         assertFalse(ApnIpv6Selection.isDualStack("IP", "IPV4V6"))
     }
+
+    @Test
+    fun allOperationTypeNamesPassJournalValidationRegex() {
+        app.mystery0.ims.tensor.privilege.OperationType.entries.forEach { op ->
+            assertTrue(
+                "OperationType.${op.name} must match OperationJournal.OPERATION_NAME_REGEX",
+                op.name.matches(app.mystery0.ims.tensor.privilege.OperationJournal.OPERATION_NAME_REGEX),
+            )
+        }
+    }
 }

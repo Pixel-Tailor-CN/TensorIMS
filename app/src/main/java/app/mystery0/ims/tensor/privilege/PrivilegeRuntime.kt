@@ -284,6 +284,7 @@ object PrivilegeRuntime {
                 identityDigest = arguments.getString(TargetConfigProtocol.IDENTITY),
                 recoveryReference = if (operation in persistentWrites && subId >= 0) "persistent_volte_$subId.json" else null)
             try { savePending(record) } catch (failure: Exception) {
+                Log.e(TAG, "Failed to persist operation journal for op=$operation", failure)
                 // 已知尚未派发，保留可核对的内存记录；不重置 epoch，也不把磁盘故障当成执行成功。
                 machine.uncertain(id, epoch)
                 recoveryReason = RecoveryReason.JOURNAL_IO

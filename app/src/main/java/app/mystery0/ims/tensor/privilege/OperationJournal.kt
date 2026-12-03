@@ -100,8 +100,12 @@ class OperationJournal(private val directory: File) {
         check(record.operationId.matches(Regex("[A-Za-z0-9-]{1,80}"))) { "Invalid operation id" }
         check(record.targetIdentities.all { (id, digest) -> id >= 0 && digest.matches(Regex("[a-fA-F0-9]{64}")) })
         check(record.mode != BackendMode.UNSET && record.epoch >= 0 && record.bootCount >= -1 && record.subId >= -1)
-        check(record.operation.matches(Regex("[A-Z_]{1,40}")))
+        check(record.operation.matches(OPERATION_NAME_REGEX)) { "Invalid operation name: ${record.operation}" }
         check(record.identityDigest == null || record.identityDigest.matches(Regex("[a-fA-F0-9]{64}")))
         check(record.recoveryReference == null || record.recoveryReference.matches(Regex("persistent_volte_[0-9]+\\.json")))
+    }
+
+    companion object {
+        internal val OPERATION_NAME_REGEX = Regex("[A-Z0-9_]{1,40}")
     }
 }
