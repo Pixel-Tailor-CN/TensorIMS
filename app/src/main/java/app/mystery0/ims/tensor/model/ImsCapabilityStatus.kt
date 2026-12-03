@@ -32,15 +32,31 @@ enum class VoLteDisplayState {
     UNAVAILABLE,
 }
 
-/** 当前 SIM 的 APN 数据库修改状态（只读检测，用于排查手动改 APN 或第三方工具导致的 IMS 注册失败）。 */
+/**
+ * 当前 SIM 的 APN 数据库修改状态（只读检测）：
+ * - IMS_MODIFIED：存在涉及 IMS 的手动新增/修改/删除记录（常导致 IMS 无法注册，触发警示）；
+ * - OTHER_MODIFIED：仅修改了普通上网 APN（例如改 IPv4/IPv6 双栈），不触发错误警示。
+ */
 enum class ApnModificationState(val wireCode: Int) {
     UNKNOWN(-1),
     UNMODIFIED(0),
-    MODIFIED(1);
+    IMS_MODIFIED(1),
+    OTHER_MODIFIED(2);
 
     companion object {
         fun fromWireCode(code: Int): ApnModificationState =
             entries.firstOrNull { it.wireCode == code } ?: UNKNOWN
+
+        /** 判断一条 APN 记录是否涉及 IMS（type 含 ims 或通配符 *，或 apn/name 明确为 ims）。 */
+        fun isImsRelatedApn(apn: String, type: String, name: String): Boolean {
+            val typeTokens = type.split(',')
+                .map { it.trim().lowercase(java.util.Locale.ROOT) }
+                .filter { it.isNotEmpty() }
+            if ("ims" in typeTokens || "*" in typeTokens) return true
+            if (apn.trim().equals("ims", ignoreCase = true)) return true
+            if (name.trim().equals("ims", ignoreCase = true)) return true
+            return false
+        }
     }
 }
 

@@ -1,7 +1,9 @@
 package app.mystery0.ims.tensor.ui.components
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -113,7 +115,7 @@ private fun ImsStatusContent(
             status == null -> Text(stringResource(R.string.load_system_config_error), color = MaterialTheme.colorScheme.error)
             else -> status?.let { value ->
                 val context = LocalContext.current
-                if (value.apnState == ApnModificationState.MODIFIED) {
+                if (value.apnState == ApnModificationState.IMS_MODIFIED) {
                     ApnModifiedWarningCard(
                         count = value.modifiedApnCount,
                         names = value.modifiedApnNames,
@@ -158,7 +160,8 @@ private fun ImsStatusContent(
                 }
                 val (apnLabel, apnTone) = when (value.apnState) {
                     ApnModificationState.UNMODIFIED -> stringResource(R.string.ims_apn_default) to StatusTone.POSITIVE
-                    ApnModificationState.MODIFIED -> stringResource(R.string.ims_apn_modified, value.modifiedApnCount) to StatusTone.WARNING
+                    ApnModificationState.IMS_MODIFIED -> stringResource(R.string.ims_apn_modified, value.modifiedApnCount) to StatusTone.WARNING
+                    ApnModificationState.OTHER_MODIFIED -> stringResource(R.string.ims_apn_other_modified, value.modifiedApnCount) to StatusTone.NEUTRAL
                     ApnModificationState.UNKNOWN -> stringResource(R.string.ims_reg_tech_unknown) to StatusTone.NEUTRAL
                 }
                 StatusRow("APN", apnLabel, apnTone)
@@ -249,14 +252,35 @@ private fun ApnModifiedWarningCard(
 }
 
 private fun openApnSettings(context: Context, subId: Int) {
+    // AOSP ApnSettings 读取 "sub_id"（及 fragment args 中的 "sub_id"），仅传 Settings.EXTRA_SUB_ID 在双卡下会直接 finish()。
+    val apnIntent = Intent(Settings.ACTION_APN_SETTINGS).apply {
+        if (subId >= 0) {
+            putExtra("sub_id", subId)
+            putExtra(Settings.EXTRA_SUB_ID, subId)
+            putExtra(
+                ":settings:show_fragment_args",
+                Bundle().apply {
+                    putInt("sub_id", subId)
+                    putInt(Settings.EXTRA_SUB_ID, subId)
+                },
+            )
+        }
+    }
+    val operatorIntent = Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS).apply {
+        if (subId >= 0) {
+            putExtra("sub_id", subId)
+            putExtra(Settings.EXTRA_SUB_ID, subId)
+        }
+    }
     val candidates = listOf(
-        Intent(Settings.ACTION_APN_SETTINGS).putExtra(Settings.EXTRA_SUB_ID, subId),
-        Intent(Settings.ACTION_APN_SETTINGS),
-        Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS),
+        apnIntent,
+        operatorIntent,
         Intent(Settings.ACTION_WIRELESS_SETTINGS),
     )
+    val pm = context.packageManager
     for (intent in candidates) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (intent.resolveActivity(pm) == null) continue
+        if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (runCatching { context.startActivity(intent) }.isSuccess) return
     }
 }

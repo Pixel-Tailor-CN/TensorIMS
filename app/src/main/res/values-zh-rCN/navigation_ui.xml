@@ -17,10 +17,11 @@
     <string name="ims_volte_standby_on_5g_sa">5G SA 待机</string>
     <string name="ims_5g_volte_note">当前驻留 5G SA，系统仅报告当前注册制式的实时语音能力；启用 VoNR 时直接走 5G 语音，未启用 VoNR 时通话会通过 EPS Fallback 回落至 4G 使用 VoLTE。</string>
     <string name="ims_apn_default">系统默认</string>
-    <string name="ims_apn_modified">已修改（%1$d 项）</string>
-    <string name="ims_apn_modified_title">检测到当前 SIM 的 APN 已被修改</string>
-    <string name="ims_apn_modified_warning">当前 SIM 存在 %1$d 条手动修改、新增或删除的 APN 记录。手动添加 ims APN 或使用第三方解锁工具修改 APN 常会导致 IMS 无法注册。请先前往系统「接入点名称 (APN)」重置为默认设置后再测试，未重置前请勿反馈 IMS 失效问题。</string>
-    <string name="ims_apn_modified_warning_with_names">当前 SIM 存在 %1$d 条手动修改、新增或删除的 APN 记录（%2$s）。手动添加 ims APN 或使用第三方解锁工具修改 APN 常会导致 IMS 无法注册。请先前往系统「接入点名称 (APN)」重置为默认设置后再测试，未重置前请勿反馈 IMS 失效问题。</string>
+    <string name="ims_apn_modified">IMS APN 已修改（%1$d 项）</string>
+    <string name="ims_apn_other_modified">普通 APN 已修改（%1$d 项）</string>
+    <string name="ims_apn_modified_title">检测到自定义或被修改的 IMS APN</string>
+    <string name="ims_apn_modified_warning">当前 SIM 存在 %1$d 条手动添加、修改或删除的 IMS 相关 APN 记录。手动添加 ims APN 或使用第三方解锁工具改动 IMS APN 常会导致 IMS 无法注册。请先前往系统「接入点名称 (APN)」重置为默认设置后再测试，未重置前请勿反馈 IMS 失效问题。</string>
+    <string name="ims_apn_modified_warning_with_names">当前 SIM 存在 %1$d 条手动添加、修改或删除的 IMS 相关 APN 记录（%2$s）。手动添加 ims APN 或使用第三方解锁工具改动 IMS APN 常会导致 IMS 无法注册。请先前往系统「接入点名称 (APN)」重置为默认设置后再测试，未重置前请勿反馈 IMS 失效问题。</string>
     <string name="ims_open_apn_settings">打开 APN 设置</string>
     <string name="nav_snapshot_note">当前读取的状态快照，可能随网络变化；功能不可用不一定表示配置异常。</string>
     <string name="nav_restart_done">重启请求已完成，正在重新读取状态；是否注册成功请以最新结果为准。</string>

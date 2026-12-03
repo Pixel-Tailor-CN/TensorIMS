@@ -202,7 +202,10 @@ class ImsCapabilityReader : SessionInstrumentation() {
             COLUMN_EDITED_STATUS,
         )
         val seenIds = LinkedHashSet<Long>()
-        val labels = LinkedHashSet<String>()
+        val imsIds = LinkedHashSet<Long>()
+        val imsLabels = LinkedHashSet<String>()
+        val otherIds = LinkedHashSet<Long>()
+        val otherLabels = LinkedHashSet<String>()
         var queried = false
 
         fun collectFromCursor(cursor: android.database.Cursor?) {
@@ -229,7 +232,13 @@ class ImsCapabilityReader : SessionInstrumentation() {
                         type.isNotEmpty() -> type
                         else -> "#$rowId"
                     }
-                    labels.add(label)
+                    if (ApnModificationState.isImsRelatedApn(apn = apn, type = type, name = name)) {
+                        if (rowId >= 0) imsIds.add(rowId)
+                        imsLabels.add(label)
+                    } else {
+                        if (rowId >= 0) otherIds.add(rowId)
+                        otherLabels.add(label)
+                    }
                 }
             }
         }
@@ -267,10 +276,15 @@ class ImsCapabilityReader : SessionInstrumentation() {
 
         when {
             !queried -> ApnCheckResult(ApnModificationState.UNKNOWN)
-            seenIds.isNotEmpty() || labels.isNotEmpty() -> ApnCheckResult(
-                state = ApnModificationState.MODIFIED,
-                count = maxOf(seenIds.size, labels.size),
-                names = labels.take(3),
+            imsIds.isNotEmpty() || imsLabels.isNotEmpty() -> ApnCheckResult(
+                state = ApnModificationState.IMS_MODIFIED,
+                count = maxOf(imsIds.size, imsLabels.size),
+                names = imsLabels.take(3),
+            )
+            otherIds.isNotEmpty() || otherLabels.isNotEmpty() -> ApnCheckResult(
+                state = ApnModificationState.OTHER_MODIFIED,
+                count = maxOf(otherIds.size, otherLabels.size),
+                names = otherLabels.take(3),
             )
             else -> ApnCheckResult(ApnModificationState.UNMODIFIED)
         }
