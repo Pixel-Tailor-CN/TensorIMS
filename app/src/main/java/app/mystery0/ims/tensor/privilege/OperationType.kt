@@ -13,7 +13,10 @@ enum class OperationType(val instrumentationClassName: String, val isWrite: Bool
     RESTORE_PERSISTENT_VOLTE("PersistentVolteModifier", true),
     READ_CAPTIVE_PORTAL("CaptivePortalSettingsModifier", false),
     WRITE_CAPTIVE_PORTAL("CaptivePortalSettingsModifier", true),
-    RESET_CAPTIVE_PORTAL("CaptivePortalSettingsModifier", true);
+    RESET_CAPTIVE_PORTAL("CaptivePortalSettingsModifier", true),
+    READ_APN_IPV6("ApnIpv6Modifier", false),
+    ENABLE_APN_IPV6("ApnIpv6Modifier", true),
+    RESTORE_APN_IPV6("ApnIpv6Modifier", true);
 
     val componentClassName: String get() = "app.mystery0.ims.tensor.privileged.$instrumentationClassName"
 }

@@ -65,11 +65,12 @@ class BridgePolicy(
     val isActive: Boolean get() = active
     val cleanupFailed: Boolean get() = uncertainCleanup
     companion object {
-        const val PROTOCOL_VERSION = 2
+        const val PROTOCOL_VERSION = 3
         const val MAX_REQUEST_MS = 120_000L
         val OPERATIONS = setOf("READ_SIMS", "READ_CAPABILITIES", "READ_CONFIG", "APPLY_CONFIG", "BROKER_CONFIG",
             "RESET_IMS", "READ_PERSISTENT_VOLTE", "SET_PERSISTENT_VOLTE", "RESTORE_PERSISTENT_VOLTE",
-            "READ_CAPTIVE_PORTAL", "WRITE_CAPTIVE_PORTAL", "RESET_CAPTIVE_PORTAL")
+            "READ_CAPTIVE_PORTAL", "WRITE_CAPTIVE_PORTAL", "RESET_CAPTIVE_PORTAL",
+            "READ_APN_IPV6", "ENABLE_APN_IPV6", "RESTORE_APN_IPV6")
     }
 }
 
@@ -110,6 +111,9 @@ object OperationActionPolicy {
         "READ_CAPTIVE_PORTAL" -> action == "read"
         "WRITE_CAPTIVE_PORTAL" -> action == "write"
         "RESET_CAPTIVE_PORTAL" -> action == "reset"
+        "READ_APN_IPV6" -> action == "query"
+        "ENABLE_APN_IPV6" -> action == "enable"
+        "RESTORE_APN_IPV6" -> action == "restore"
         else -> false
     }
 }

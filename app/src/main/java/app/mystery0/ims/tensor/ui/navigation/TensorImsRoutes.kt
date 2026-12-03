@@ -7,5 +7,6 @@ object TensorImsRoutes {
     const val IMS_CONFIG = "ims_config"
     const val SYSTEM_NETWORK = "system_network"
     const val CAPTIVE_PORTAL = "captive_portal"
+    const val APN_IPV6 = "apn_ipv6"
     const val ADVANCED_TOOLS = "advanced_tools"
 }

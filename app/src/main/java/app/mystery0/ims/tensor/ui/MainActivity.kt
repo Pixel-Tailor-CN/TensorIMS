@@ -24,6 +24,7 @@ import app.mystery0.ims.tensor.ui.navigation.activityLikeExitTransition
 import app.mystery0.ims.tensor.ui.navigation.activityLikePopEnterTransition
 import app.mystery0.ims.tensor.ui.navigation.activityLikePopExitTransition
 import app.mystery0.ims.tensor.ui.screens.AdvancedToolsScreen
+import app.mystery0.ims.tensor.ui.screens.ApnIpv6Screen
 import app.mystery0.ims.tensor.ui.screens.CaptivePortalScreen
 import app.mystery0.ims.tensor.ui.screens.HomeScreen
 import app.mystery0.ims.tensor.ui.screens.ImsConfigScreen
@@ -226,6 +227,20 @@ class MainActivity : BaseActivity() {
                     onRefresh = systemNetworkViewModel::loadCaptivePortal,
                     onDiscardDraftAndReload = systemNetworkViewModel::discardDraftAndReload,
                     onOpenCaptivePortal = { navigate(TensorImsRoutes.CAPTIVE_PORTAL) },
+                    onOpenApnIpv6 = { navigate(TensorImsRoutes.APN_IPV6) },
+                    onBack = onBack,
+                )
+            }
+
+            composable(TensorImsRoutes.APN_IPV6) {
+                val apnIpv6State by systemNetworkViewModel.apnIpv6State.collectAsStateWithLifecycle()
+                ApnIpv6Screen(
+                    state = apnIpv6State,
+                    backendReady = backendStatus.isReady,
+                    onRefresh = systemNetworkViewModel::loadApnIpv6,
+                    onEnable = systemNetworkViewModel::enableApnIpv6,
+                    onRestore = systemNetworkViewModel::restoreApnIpv6,
+                    onNoticeShown = systemNetworkViewModel::clearApnIpv6Notice,
                     onBack = onBack,
                 )
             }

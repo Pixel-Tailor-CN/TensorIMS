@@ -10,6 +10,7 @@ import app.mystery0.ims.tensor.privilege.SimReadResult
 import app.mystery0.ims.tensor.bridge.BridgeProtocol
 import app.mystery0.ims.tensor.bridge.CarrierResetCompletionPolicy
 import app.mystery0.ims.tensor.model.CarrierConfigResetResult
+import app.mystery0.ims.tensor.model.ApnIpv6State
 import app.mystery0.ims.tensor.model.ApnModificationState
 import app.mystery0.ims.tensor.model.CaptivePortalSettings
 import app.mystery0.ims.tensor.model.ImsCapabilityStatus
@@ -21,6 +22,7 @@ import app.mystery0.ims.tensor.model.TargetConfigSnapshot
 import app.mystery0.ims.tensor.model.Feature
 import app.mystery0.ims.tensor.model.FeatureValue
 import app.mystery0.ims.tensor.privileged.ImsConfigurationReader
+import app.mystery0.ims.tensor.privileged.ApnIpv6Modifier
 import app.mystery0.ims.tensor.privileged.BrokerInstrumentation
 import app.mystery0.ims.tensor.privileged.CaptivePortalSettingsModifier
 import app.mystery0.ims.tensor.privileged.ImsCapabilityReader
@@ -91,6 +93,35 @@ class ShizukuProvider : ShizukuProvider() {
             } catch (t: Throwable) {
                 Log.e(TAG, "Persistent VoLTE request failed", t)
                 return PersistentVolteState(subId, error = t.toPrivilegedErrorMessage())
+            }
+        }
+
+        suspend fun apnIpv6(context: Context, subId: Int, action: String): ApnIpv6State {
+            try {
+                val args = Bundle().apply {
+                    putInt(ApnIpv6Modifier.SUB_ID, subId)
+                    putString(ApnIpv6Modifier.ACTION, action)
+                }
+                val result = startInstrumentation(context, ApnIpv6Modifier::class.java, args, true)
+                    ?: return ApnIpv6State(subId, error = "No result; refresh state before retrying")
+                return ApnIpv6State(
+                    subId = subId,
+                    rowId = result.getLong(ApnIpv6Modifier.ROW_ID, -1L),
+                    apnName = result.getString(ApnIpv6Modifier.APN_NAME).orEmpty(),
+                    apn = result.getString(ApnIpv6Modifier.APN).orEmpty(),
+                    protocol = result.getString(ApnIpv6Modifier.PROTOCOL).orEmpty(),
+                    roamingProtocol = result.getString(ApnIpv6Modifier.ROAMING_PROTOCOL).orEmpty(),
+                    canRestore = result.getBoolean(ApnIpv6Modifier.CAN_RESTORE),
+                    originalProtocol = result.getString(ApnIpv6Modifier.ORIGINAL_PROTOCOL),
+                    originalRoamingProtocol = result.getString(ApnIpv6Modifier.ORIGINAL_ROAMING_PROTOCOL),
+                    error = result.getString(ApnIpv6Modifier.ERROR)
+                        ?: if (!result.getBoolean(ApnIpv6Modifier.COMPLETED)) "Incomplete instrumentation result" else null,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (t: Throwable) {
+                Log.e(TAG, "APN IPv6 request failed", t)
+                return ApnIpv6State(subId, error = t.toPrivilegedErrorMessage())
             }
         }
 
@@ -288,6 +319,12 @@ class ShizukuProvider : ShizukuProvider() {
                     CaptivePortalSettingsModifier.ACTION_WRITE -> OperationType.WRITE_CAPTIVE_PORTAL
                     CaptivePortalSettingsModifier.ACTION_RESET -> OperationType.RESET_CAPTIVE_PORTAL
                     else -> error("Unknown captive portal action")
+                }
+                ApnIpv6Modifier::class.java -> when (args?.getString(ApnIpv6Modifier.ACTION)) {
+                    ApnIpv6Modifier.QUERY -> OperationType.READ_APN_IPV6
+                    ApnIpv6Modifier.ENABLE -> OperationType.ENABLE_APN_IPV6
+                    ApnIpv6Modifier.RESTORE -> OperationType.RESTORE_APN_IPV6
+                    else -> error("Unknown APN IPv6 action")
                 }
                 else -> error("Instrumentation is not allowlisted")
             }

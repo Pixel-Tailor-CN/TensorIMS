@@ -79,6 +79,9 @@
     <string name="recovery_operation_restore_volte">Restore persistent VoLTE original values</string>
     <string name="recovery_operation_read_portal">Read Captive Portal settings</string>
     <string name="recovery_operation_write_portal">Modify or restore Captive Portal settings</string>
+    <string name="recovery_operation_read_apn_ipv6">Read mobile data IPv6 APN protocol</string>
+    <string name="recovery_operation_enable_apn_ipv6">Enable IPv4/IPv6 dual-stack APN protocol</string>
+    <string name="recovery_operation_restore_apn_ipv6">Restore original APN protocol</string>
     <string name="recovery_reason_interrupted">A previous run left an operation record that still needs verification.</string>
     <string name="recovery_reason_timeout">No confirmed result arrived within 15 seconds. Further operations are paused; the device task may still be running.</string>
     <string name="recovery_reason_cancelled">Waiting for the result was interrupted. The device task has not been confirmed to have ended.</string>

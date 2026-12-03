@@ -79,6 +79,9 @@
     <string name="recovery_operation_restore_volte">恢复持久化 VoLTE 原值</string>
     <string name="recovery_operation_read_portal">读取 Captive Portal 设置</string>
     <string name="recovery_operation_write_portal">修改或恢复 Captive Portal 设置</string>
+    <string name="recovery_operation_read_apn_ipv6">读取移动数据 IPv6 APN 协议</string>
+    <string name="recovery_operation_enable_apn_ipv6">启用 IPv4/IPv6 双栈 APN 协议</string>
+    <string name="recovery_operation_restore_apn_ipv6">恢复原始 APN 协议</string>
     <string name="recovery_reason_interrupted">上次运行留下了尚未完成核对的操作记录。</string>
     <string name="recovery_reason_timeout">操作在 15 秒内未返回确认结果，已暂停后续操作；设备端任务可能仍在进行。</string>
     <string name="recovery_reason_cancelled">等待结果的过程被中断，尚不能确认设备端任务是否结束。</string>

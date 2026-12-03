@@ -7,6 +7,7 @@ import app.mystery0.ims.tensor.bridge.IdentityRequirementPolicy
 import app.mystery0.ims.tensor.model.CarrierConfigChoices
 import app.mystery0.ims.tensor.model.TargetConfigProtocol
 import app.mystery0.ims.tensor.model.validateCaptivePortalUrls
+import app.mystery0.ims.tensor.privileged.ApnIpv6Modifier as ApnIpv6
 import app.mystery0.ims.tensor.privileged.CaptivePortalSettingsModifier as Captive
 import app.mystery0.ims.tensor.privileged.PersistentVolteModifier as Volte
 import app.mystery0.ims.tensor.privileged.ImsModifier
@@ -41,6 +42,11 @@ object OperationArguments {
                 keys(input, setOf(Volte.SUB_ID, Volte.ACTION))
                 require(OperationActionPolicy.valid(operation.name, input.getString(Volte.ACTION))) { "INVALID_ARGUMENTS: action mismatch" }
                 target(input, Volte.SUB_ID, input.getString(Volte.ACTION) == Volte.RESTORE_FOR_RESET)
+            }
+            OperationType.READ_APN_IPV6, OperationType.ENABLE_APN_IPV6, OperationType.RESTORE_APN_IPV6 -> {
+                keys(input, setOf(ApnIpv6.SUB_ID, ApnIpv6.ACTION))
+                require(OperationActionPolicy.valid(operation.name, input.getString(ApnIpv6.ACTION))) { "INVALID_ARGUMENTS: action mismatch" }
+                target(input, ApnIpv6.SUB_ID, false)
             }
             OperationType.READ_CAPTIVE_PORTAL, OperationType.WRITE_CAPTIVE_PORTAL, OperationType.RESET_CAPTIVE_PORTAL -> {
                 val write = operation == OperationType.WRITE_CAPTIVE_PORTAL
@@ -101,6 +107,7 @@ object OperationArguments {
         OperationType.READ_CONFIG -> args.getInt(TargetConfigProtocol.SUB_ID, -1)
         OperationType.APPLY_CONFIG, OperationType.BROKER_CONFIG -> args.getInt(if (args.containsKey(TargetConfigProtocol.ACTION)) TargetConfigProtocol.SUB_ID else "select_sim_id", -1)
         OperationType.READ_PERSISTENT_VOLTE, OperationType.SET_PERSISTENT_VOLTE, OperationType.RESTORE_PERSISTENT_VOLTE -> args.getInt(Volte.SUB_ID, -1)
+        OperationType.READ_APN_IPV6, OperationType.ENABLE_APN_IPV6, OperationType.RESTORE_APN_IPV6 -> args.getInt(ApnIpv6.SUB_ID, -1)
         else -> args.getInt("select_sim_id", -1)
     }
     private fun keys(input: Bundle, allowed: Set<String>) { require(input.keySet().all { it in allowed }) { "INVALID_ARGUMENTS: unknown key" } }

@@ -94,6 +94,7 @@ TensorIMS 是一个面向 Google Pixel Tensor 设备的 Android 应用，用于�
 - `ImsResetter`：调用 telephony service 重置 IMS。
 - `PersistentVolteModifier`：按单张 SIM 读写持久化 VoLTE，使用 VoIMS opt-in 和用户开关；复用统一权限委托，通过系统管理类反射访问隐藏 API。
 - `CaptivePortalSettingsModifier`：读取、写入或删除 `captive_portal_http_url` / `captive_portal_https_url` SettingsProvider 值；两个值作为一组更新，失败时尽力恢复原值并以回读结果判定成功。
+- `ApnIpv6Modifier`：按单张 SIM 读写默认普通上网 APN（启用、含 `default` 且不含 `ims`）的 `protocol` / `roaming_protocol`，支持一键启用 `IPV4V6` 双栈、本地原值备份（`noBackupFilesDir/apn_ipv6_<subId>.json`）与一键恢复，绝不触碰 IMS/MMS/DUN APN 或凭据列。
 - `BrokerInstrumentation`：在主 CarrierConfig 修改路径权限受限或返回空结果时作为 fallback。
 - `ShellPermissionDelegation`：统一处理 shell permission delegation 停止调用的 Android 版本兼容。
 
@@ -153,7 +154,7 @@ TensorIMS 是一个面向 Google Pixel Tensor 设备的 Android 应用，用于�
 
 - 首页承担设备/Shizuku 状态、SIM 选择、IMS 状态入口、功能分类导航和自动恢复开关。特权模式入口归入设备卡，不与业务分类并列；单卡紧凑展示并绑定真实 subId，多卡保留所有 SIM 批量配置选择。IMS 状态使用底部面板，面板内按单卡读取、刷新及二次确认重启，不把能力推断当作实际注册技术。
 - IMS 配置页面以实时 CarrierConfig 初始化目标草稿，区分已读取、待应用、应用核对和失败状态；按“通话 / 网络 / 显示 / 自定义覆盖（恢复需重置）”分组，应用配置仍是主操作。预设与历史仅修改草稿，重新读取前确认丢弃未应用修改。
-- 系统网络页面承载与 SIM 无关的设备级网络设置；Captive Portal 是首个入口。
+- 系统网络页面承载联网检测地址（Captive Portal）与移动数据 IPv6（按单卡切换默认上网 APN 双栈协议及恢复原协议）。
 - 高级工具页面仅承载持久化 VoLTE 的状态、启用与恢复。运营商配置重置位于 IMS 配置页，保留单卡门禁、目标与影响确认；成功后丢弃对应草稿并重新读取，失败保留草稿并使旧快照失效。
 - 新增功能前先判断作用域是 SIM CarrierConfig、设备级系统设置还是即时工具，不要因为实现方便就把所有入口堆回首页。
 

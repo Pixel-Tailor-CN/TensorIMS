@@ -89,4 +89,8 @@
         android:name="app.mystery0.ims.tensor.privileged.CaptivePortalSettingsModifier"
         android:label="CaptivePortalSettingsModifier"
         android:targetPackage="${applicationId}" />
+    <instrumentation
+        android:name="app.mystery0.ims.tensor.privileged.ApnIpv6Modifier"
+        android:label="ApnIpv6Modifier"
+        android:targetPackage="${applicationId}" />
 </manifest>

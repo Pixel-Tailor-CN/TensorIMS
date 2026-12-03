@@ -29,6 +29,9 @@ fun BackendRecoveryGuidance(status: BackendStatus, compact: Boolean = false) {
             OperationType.RESTORE_PERSISTENT_VOLTE -> R.string.recovery_operation_restore_volte
             OperationType.READ_CAPTIVE_PORTAL -> R.string.recovery_operation_read_portal
             OperationType.WRITE_CAPTIVE_PORTAL, OperationType.RESET_CAPTIVE_PORTAL -> R.string.recovery_operation_write_portal
+            OperationType.READ_APN_IPV6 -> R.string.recovery_operation_read_apn_ipv6
+            OperationType.ENABLE_APN_IPV6 -> R.string.recovery_operation_enable_apn_ipv6
+            OperationType.RESTORE_APN_IPV6 -> R.string.recovery_operation_restore_apn_ipv6
         }
         Text(stringResource(R.string.recovery_last_operation, stringResource(label)), style = MaterialTheme.typography.bodyMedium)
     }

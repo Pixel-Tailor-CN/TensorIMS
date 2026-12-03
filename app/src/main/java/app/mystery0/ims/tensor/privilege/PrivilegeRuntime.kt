@@ -11,6 +11,7 @@ import app.mystery0.ims.tensor.bridge.CarrierWriteFailurePolicy
 import app.mystery0.ims.tensor.ConfigurationRepository
 import app.mystery0.ims.tensor.embedded.EmbeddedConnection
 import app.mystery0.ims.tensor.model.TargetConfigProtocol
+import app.mystery0.ims.tensor.privileged.ApnIpv6Modifier
 import app.mystery0.ims.tensor.privileged.CaptivePortalSettingsModifier
 import app.mystery0.ims.tensor.privileged.ImsCapabilityReader
 import app.mystery0.ims.tensor.privileged.ImsModifier
@@ -560,6 +561,17 @@ object PrivilegeRuntime {
                 result.containsKey(CaptivePortalSettingsModifier.RESULT_HTTP_URL) &&
                 result.containsKey(CaptivePortalSettingsModifier.RESULT_HTTPS_URL)
         }
+        if (operation in apnIpv6Writes || operation == OperationType.READ_APN_IPV6) {
+            return targets.keys.all { subId ->
+                val result = selected.execute(context, OperationType.READ_APN_IPV6, Bundle().apply {
+                    putInt(ApnIpv6Modifier.SUB_ID, subId)
+                    putString(ApnIpv6Modifier.ACTION, ApnIpv6Modifier.QUERY)
+                }, "$id-apn-$subId", epoch)
+                requireClean(result)
+                result != null && result.getBoolean(ApnIpv6Modifier.COMPLETED) &&
+                    result.getString(ApnIpv6Modifier.ERROR) == null
+            }
+        }
         if (operation == OperationType.RESET_IMS || operation == OperationType.READ_CAPABILITIES) {
             return targets.keys.all { subId ->
                 val result = selected.execute(context, OperationType.READ_CAPABILITIES, Bundle().apply {
@@ -903,4 +915,5 @@ object PrivilegeRuntime {
     private data class Outcome(val result: Bundle? = null, val failure: Throwable? = null)
     private val persistentWrites = setOf(OperationType.SET_PERSISTENT_VOLTE, OperationType.RESTORE_PERSISTENT_VOLTE)
     private val captiveWrites = setOf(OperationType.WRITE_CAPTIVE_PORTAL, OperationType.RESET_CAPTIVE_PORTAL)
+    private val apnIpv6Writes = setOf(OperationType.ENABLE_APN_IPV6, OperationType.RESTORE_APN_IPV6)
 }

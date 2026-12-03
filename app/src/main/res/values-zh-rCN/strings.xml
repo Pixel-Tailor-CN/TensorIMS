@@ -56,6 +56,28 @@
     <string name="captive_portal_system_default_summary">删除 TensorIMS 写入的覆盖值，由系统使用自身配置的检测地址。</string>
     <string name="captive_portal_custom">自定义</string>
     <string name="captive_portal_custom_summary">把自定义 HTTP/HTTPS 检测地址写入 SettingsProvider。</string>
+
+    <!-- 移动数据 IPv6（APN 双栈） -->
+    <string name="apn_ipv6_title">移动数据 IPv6</string>
+    <string name="apn_ipv6_entry_summary">按单张 SIM 将默认上网 APN 协议切换为 IPv4/IPv6 双栈。</string>
+    <string name="apn_ipv6_description">将所选 SIM 当前默认上网 APN 的协议与漫游协议切换为 IPv4/IPv6（IPV4V6），不会触碰 IMS 或彩信等专用 APN。</string>
+    <string name="apn_ipv6_no_sim">未检测到可用的 SIM 卡。</string>
+    <string name="apn_ipv6_no_safe_apn">未找到该 SIM 可安全修改的默认上网 APN。</string>
+    <string name="apn_ipv6_target_apn">默认上网 APN：%1$s</string>
+    <string name="apn_ipv6_protocol_values">APN 协议：%1$s · 漫游协议：%2$s</string>
+    <string name="apn_ipv6_status_dual_stack">已启用 IPv4/IPv6</string>
+    <string name="apn_ipv6_status_ipv4_only">未启用双栈</string>
+    <string name="apn_ipv6_enable_action">启用 IPv4/IPv6 双栈</string>
+    <string name="apn_ipv6_restore_action">恢复原协议</string>
+    <string name="apn_ipv6_enable_confirm_title">启用 IPv4/IPv6 双栈</string>
+    <string name="apn_ipv6_enable_confirm_message">将把 %1$s 的默认上网 APN（%2$s）协议从 %3$s / %4$s 修改为 IPV4V6 / IPV4V6。应用会在本地备份原协议，后续可一键恢复。</string>
+    <string name="apn_ipv6_restore_confirm_title">恢复原 APN 协议</string>
+    <string name="apn_ipv6_restore_confirm_message">将把 %1$s 的默认上网 APN（%2$s）恢复为原始协议 %3$s / %4$s。</string>
+    <string name="apn_ipv6_enabled_notice">已启用 IPv4/IPv6 双栈协议。</string>
+    <string name="apn_ipv6_restored_notice">已恢复原始 APN 协议。</string>
+    <string name="apn_ipv6_read_failed">无法读取 APN 协议状态，请刷新后重试。</string>
+    <string name="apn_ipv6_write_failed">无法更新 APN 协议，请刷新后重试。</string>
+    <string name="apn_ipv6_footer_note">修改会持久化写入系统 APN 数据库（重启后仍生效），不涉及 IMS APN。如暂未分配 IPv6 地址，开关一次飞行模式或移动数据即可触发重连；实际是否可用取决于运营商网络支持。</string>
     <string name="captive_portal_http_url">HTTP 地址</string>
     <string name="captive_portal_https_url">HTTPS 地址</string>
     <string name="captive_portal_error_required">此项不能为空</string>

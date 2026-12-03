@@ -56,6 +56,28 @@
     <string name="captive_portal_system_default_summary">Remove TensorIMS overrides and let the system choose its configured endpoints.</string>
     <string name="captive_portal_custom">Custom</string>
     <string name="captive_portal_custom_summary">Store custom HTTP and HTTPS detection URLs in SettingsProvider.</string>
+
+    <!-- Mobile Data IPv6 (APN Dual-Stack) -->
+    <string name="apn_ipv6_title">Mobile data IPv6</string>
+    <string name="apn_ipv6_entry_summary">Enable IPv4/IPv6 dual-stack on the default internet APN per SIM.</string>
+    <string name="apn_ipv6_description">Switches each SIM\'s active default internet APN protocol and roaming protocol to IPv4/IPv6 (IPV4V6), without touching IMS or MMS APNs.</string>
+    <string name="apn_ipv6_no_sim">No active SIM card detected.</string>
+    <string name="apn_ipv6_no_safe_apn">No eligible default internet APN found for this SIM.</string>
+    <string name="apn_ipv6_target_apn">Default internet APN: %1$s</string>
+    <string name="apn_ipv6_protocol_values">Protocol: %1$s · Roaming: %2$s</string>
+    <string name="apn_ipv6_status_dual_stack">IPv4/IPv6 enabled</string>
+    <string name="apn_ipv6_status_ipv4_only">Not dual-stack</string>
+    <string name="apn_ipv6_enable_action">Enable IPv4/IPv6</string>
+    <string name="apn_ipv6_restore_action">Restore original</string>
+    <string name="apn_ipv6_enable_confirm_title">Enable IPv4/IPv6 dual-stack?</string>
+    <string name="apn_ipv6_enable_confirm_message">This updates the default internet APN (%2$s) for %1$s from %3$s / %4$s to IPV4V6 / IPV4V6. The original protocol will be backed up locally so you can restore it later.</string>
+    <string name="apn_ipv6_restore_confirm_title">Restore original APN protocol?</string>
+    <string name="apn_ipv6_restore_confirm_message">This restores %2$s for %1$s back to %3$s / %4$s.</string>
+    <string name="apn_ipv6_enabled_notice">IPv4/IPv6 dual-stack enabled.</string>
+    <string name="apn_ipv6_restored_notice">Original APN protocol restored.</string>
+    <string name="apn_ipv6_read_failed">Could not read APN protocol status. Refresh and try again.</string>
+    <string name="apn_ipv6_write_failed">Could not update APN protocol. Refresh and try again.</string>
+    <string name="apn_ipv6_footer_note">Changes persist across reboots and do not touch IMS APNs. If IPv6 is not assigned immediately, toggle Airplane mode or Mobile data once. Actual IPv6 connectivity depends on your carrier network.</string>
     <string name="captive_portal_http_url">HTTP URL</string>
     <string name="captive_portal_https_url">HTTPS URL</string>
     <string name="captive_portal_error_required">This field is required.</string>

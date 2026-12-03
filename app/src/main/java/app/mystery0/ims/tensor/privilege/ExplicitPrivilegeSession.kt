@@ -137,6 +137,11 @@ open class ExplicitPrivilegeSession internal constructor(
         private fun permissions(operation: OperationType): Array<String> = when (operation) {
             OperationType.READ_CAPTIVE_PORTAL -> emptyArray()
             OperationType.WRITE_CAPTIVE_PORTAL, OperationType.RESET_CAPTIVE_PORTAL -> arrayOf("android.permission.WRITE_SECURE_SETTINGS")
+            OperationType.READ_APN_IPV6, OperationType.ENABLE_APN_IPV6, OperationType.RESTORE_APN_IPV6 -> arrayOf(
+                "android.permission.READ_PHONE_STATE",
+                "android.permission.READ_PRIVILEGED_PHONE_STATE",
+                "android.permission.WRITE_APN_SETTINGS",
+            )
             OperationType.READ_SIMS, OperationType.READ_CONFIG -> arrayOf("android.permission.READ_PHONE_STATE", "android.permission.READ_PRIVILEGED_PHONE_STATE")
             OperationType.READ_CAPABILITIES -> arrayOf("android.permission.READ_PHONE_STATE",
                 "android.permission.READ_PRIVILEGED_PHONE_STATE", "android.permission.READ_PRECISE_PHONE_STATE",

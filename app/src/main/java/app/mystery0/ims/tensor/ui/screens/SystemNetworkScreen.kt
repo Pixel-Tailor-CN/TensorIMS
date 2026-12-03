@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import app.mystery0.ims.tensor.ui.components.CaptivePortalRefreshDialog
 import app.mystery0.ims.tensor.R
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material.icons.rounded.Language
 import app.mystery0.ims.tensor.ui.components.GroupedSettingsItem
 import app.mystery0.ims.tensor.ui.CaptivePortalUiState
@@ -39,6 +40,7 @@ fun SystemNetworkScreen(
     onRefresh: () -> Unit,
     onDiscardDraftAndReload: () -> Unit,
     onOpenCaptivePortal: () -> Unit,
+    onOpenApnIpv6: () -> Unit,
     onBack: () -> Unit,
 ) {
     var confirmRefresh by rememberSaveable { mutableStateOf(false) }
@@ -79,20 +81,28 @@ fun SystemNetworkScreen(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            GroupedSettingsItem(
-                title = stringResource(R.string.captive_portal),
-                summary = when {
-                    state.loading -> stringResource(R.string.loading)
-                    state.operationError != null -> stringResource(R.string.status_unavailable)
-                    state.storedSettings.hasOverride -> stringResource(R.string.captive_portal_custom)
-                    else -> stringResource(R.string.captive_portal_system_default)
-                },
-                first = true,
-                last = true,
-                icon = Icons.Rounded.Language,
-                enabled = !state.loading,
-                onClick = onOpenCaptivePortal,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                GroupedSettingsItem(
+                    title = stringResource(R.string.captive_portal),
+                    summary = when {
+                        state.loading -> stringResource(R.string.loading)
+                        state.operationError != null -> stringResource(R.string.status_unavailable)
+                        state.storedSettings.hasOverride -> stringResource(R.string.captive_portal_custom)
+                        else -> stringResource(R.string.captive_portal_system_default)
+                    },
+                    first = true,
+                    icon = Icons.Rounded.Language,
+                    enabled = !state.loading,
+                    onClick = onOpenCaptivePortal,
+                )
+                GroupedSettingsItem(
+                    title = stringResource(R.string.apn_ipv6_title),
+                    summary = stringResource(R.string.apn_ipv6_entry_summary),
+                    last = true,
+                    icon = Icons.Rounded.CellTower,
+                    onClick = onOpenApnIpv6,
+                )
+            }
             state.operationError?.let { error ->
                 Text(
                     text = error,

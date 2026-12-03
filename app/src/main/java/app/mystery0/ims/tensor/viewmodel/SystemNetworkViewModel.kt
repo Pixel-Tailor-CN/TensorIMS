@@ -5,8 +5,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.mystery0.ims.tensor.R
 import app.mystery0.ims.tensor.ShizukuProvider
+import app.mystery0.ims.tensor.model.ApnIpv6State
+import app.mystery0.ims.tensor.model.SimSelection
 import app.mystery0.ims.tensor.model.validateCaptivePortalUrls
 import app.mystery0.ims.tensor.privilege.PrivilegeRuntime
+import app.mystery0.ims.tensor.privileged.ApnIpv6Modifier
 import app.mystery0.ims.tensor.ui.CaptivePortalMode
 import app.mystery0.ims.tensor.ui.CaptivePortalNotice
 import app.mystery0.ims.tensor.ui.CaptivePortalReadRequest
@@ -18,9 +21,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+enum class ApnIpv6Notice { NONE, ENABLED, RESTORED }
+
+data class ApnIpv6CardItem(
+    val sim: SimSelection,
+    val state: ApnIpv6State,
+)
+
+data class ApnIpv6UiState(
+    val loading: Boolean = false,
+    val busySubId: Int? = null,
+    val items: List<ApnIpv6CardItem> = emptyList(),
+    val error: String? = null,
+    val notice: ApnIpv6Notice = ApnIpv6Notice.NONE,
+)
+
 class SystemNetworkViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(CaptivePortalUiState())
     val uiState = _uiState.asStateFlow()
+
+    private val _apnIpv6State = MutableStateFlow(ApnIpv6UiState())
+    val apnIpv6State = _apnIpv6State.asStateFlow()
 
     /** 页面自动进入和连接刷新仅更新快照，保留所有未提交输入。 */
     fun loadCaptivePortal() = readCaptivePortal(discardDraft = false)
@@ -111,6 +132,84 @@ class SystemNetworkViewModel(application: Application) : AndroidViewModel(applic
     fun clearNotice() {
         if (_uiState.value.notice != CaptivePortalNotice.NONE) {
             _uiState.value = _uiState.value.copy(notice = CaptivePortalNotice.NONE)
+        }
+    }
+
+    fun loadApnIpv6() {
+        val current = _apnIpv6State.value
+        if (current.loading || current.busySubId != null) return
+        val status = PrivilegeRuntime.status.value
+        if (!status.isReady) {
+            _apnIpv6State.value = current.copy(
+                error = getApplication<Application>().getString(R.string.backend_required),
+                notice = ApnIpv6Notice.NONE,
+            )
+            return
+        }
+        _apnIpv6State.value = current.copy(loading = true, error = null, notice = ApnIpv6Notice.NONE)
+        viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                val simResult = ShizukuProvider.readSimInfoResult(app)
+                if (simResult.error != null) {
+                    _apnIpv6State.value = _apnIpv6State.value.copy(loading = false, error = simResult.error)
+                    return@launch
+                }
+                val loaded = simResult.sims.map { sim ->
+                    ApnIpv6CardItem(sim, ShizukuProvider.apnIpv6(app, sim.subId, ApnIpv6Modifier.QUERY))
+                }
+                _apnIpv6State.value = _apnIpv6State.value.copy(
+                    loading = false,
+                    items = loaded,
+                    error = null,
+                )
+            } catch (cancelled: CancellationException) {
+                _apnIpv6State.value = _apnIpv6State.value.copy(loading = false)
+                throw cancelled
+            } catch (_: Exception) {
+                _apnIpv6State.value = _apnIpv6State.value.copy(
+                    loading = false,
+                    error = getApplication<Application>().getString(R.string.apn_ipv6_read_failed),
+                )
+            }
+        }
+    }
+
+    fun enableApnIpv6(subId: Int) = runApnIpv6Action(subId, ApnIpv6Modifier.ENABLE, ApnIpv6Notice.ENABLED)
+
+    fun restoreApnIpv6(subId: Int) = runApnIpv6Action(subId, ApnIpv6Modifier.RESTORE, ApnIpv6Notice.RESTORED)
+
+    fun clearApnIpv6Notice() {
+        if (_apnIpv6State.value.notice != ApnIpv6Notice.NONE) {
+            _apnIpv6State.value = _apnIpv6State.value.copy(notice = ApnIpv6Notice.NONE)
+        }
+    }
+
+    private fun runApnIpv6Action(subId: Int, action: String, successNotice: ApnIpv6Notice) {
+        val current = _apnIpv6State.value
+        if (current.loading || current.busySubId != null || !PrivilegeRuntime.status.value.isReady) return
+        _apnIpv6State.value = current.copy(busySubId = subId, error = null, notice = ApnIpv6Notice.NONE)
+        viewModelScope.launch {
+            try {
+                val updated = ShizukuProvider.apnIpv6(getApplication(), subId, action)
+                val nextItems = _apnIpv6State.value.items.map { item ->
+                    if (item.sim.subId == subId) item.copy(state = updated) else item
+                }
+                _apnIpv6State.value = _apnIpv6State.value.copy(
+                    busySubId = null,
+                    items = nextItems,
+                    error = updated.error,
+                    notice = if (updated.error == null) successNotice else ApnIpv6Notice.NONE,
+                )
+            } catch (cancelled: CancellationException) {
+                _apnIpv6State.value = _apnIpv6State.value.copy(busySubId = null)
+                throw cancelled
+            } catch (_: Exception) {
+                _apnIpv6State.value = _apnIpv6State.value.copy(
+                    busySubId = null,
+                    error = getApplication<Application>().getString(R.string.apn_ipv6_write_failed),
+                )
+            }
         }
     }
 
