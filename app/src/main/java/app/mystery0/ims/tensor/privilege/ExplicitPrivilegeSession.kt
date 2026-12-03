@@ -138,7 +138,10 @@ open class ExplicitPrivilegeSession internal constructor(
             OperationType.READ_CAPTIVE_PORTAL -> emptyArray()
             OperationType.WRITE_CAPTIVE_PORTAL, OperationType.RESET_CAPTIVE_PORTAL -> arrayOf("android.permission.WRITE_SECURE_SETTINGS")
             OperationType.READ_SIMS, OperationType.READ_CONFIG -> arrayOf("android.permission.READ_PHONE_STATE", "android.permission.READ_PRIVILEGED_PHONE_STATE")
-            OperationType.READ_CAPABILITIES, OperationType.READ_PERSISTENT_VOLTE -> arrayOf("android.permission.READ_PHONE_STATE",
+            OperationType.READ_CAPABILITIES -> arrayOf("android.permission.READ_PHONE_STATE",
+                "android.permission.READ_PRIVILEGED_PHONE_STATE", "android.permission.READ_PRECISE_PHONE_STATE",
+                "android.permission.WRITE_APN_SETTINGS")
+            OperationType.READ_PERSISTENT_VOLTE -> arrayOf("android.permission.READ_PHONE_STATE",
                 "android.permission.READ_PRIVILEGED_PHONE_STATE", "android.permission.READ_PRECISE_PHONE_STATE")
             OperationType.SET_PERSISTENT_VOLTE, OperationType.RESTORE_PERSISTENT_VOLTE -> arrayOf("android.permission.READ_PHONE_STATE",
                 "android.permission.READ_PRIVILEGED_PHONE_STATE", "android.permission.MODIFY_PHONE_STATE", "android.permission.READ_PRECISE_PHONE_STATE")

@@ -2,7 +2,9 @@ package app.mystery0.ims.tensor.privileged
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Telephony
 import android.telephony.AccessNetworkConstants
 import android.telephony.NetworkRegistrationInfo
 import android.telephony.TelephonyManager
@@ -11,6 +13,7 @@ import android.telephony.ims.ImsReasonInfo
 import android.telephony.ims.ImsRegistrationAttributes
 import android.telephony.ims.RegistrationManager
 import android.util.Log
+import app.mystery0.ims.tensor.model.ApnModificationState
 import app.mystery0.ims.tensor.model.ImsRegistrationTech
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -30,6 +33,9 @@ class ImsCapabilityReader : SessionInstrumentation() {
         const val BUNDLE_VT = "vt"
         const val BUNDLE_NR_NSA = "nr_nsa"
         const val BUNDLE_NR_SA = "nr_sa"
+        const val BUNDLE_APN_STATE = "apn_state"
+        const val BUNDLE_MODIFIED_APN_COUNT = "modified_apn_count"
+        const val BUNDLE_MODIFIED_APN_NAMES = "modified_apn_names"
         const val BUNDLE_RESULT_MSG = "result_msg"
 
         // AOSP ImsRegistrationImplBase 常量；优先反射读取，避免不同 Android 版本常量值漂移。
@@ -43,6 +49,10 @@ class ImsCapabilityReader : SessionInstrumentation() {
         // MmTelCapabilities 能力类型常量（来自 MmTelFeature.MmTelCapabilities，值稳定）
         private const val CAPABILITY_TYPE_VOICE = 1
         private const val CAPABILITY_TYPE_VIDEO = 2
+
+        // Telephony.Carriers.EDITED_STATUS / UNEDITED 为隐藏常量，使用稳定列名与值兼容公开 SDK。
+        private const val COLUMN_EDITED_STATUS = "edited"
+        private const val APN_UNEDITED = 0
 
         private const val REG_CALLBACK_TIMEOUT_MS = 1_000L
 
@@ -149,10 +159,17 @@ class ImsCapabilityReader : SessionInstrumentation() {
             result.putBoolean(BUNDLE_NR_NSA, nrNsa)
             result.putBoolean(BUNDLE_NR_SA, nrSa)
 
+            // 4. 只读检测当前 SIM 的 APN 是否被手动修改/新增/删除（容错隔离，不影响 IMS 能力读取）
+            val apnCheck = queryApnModification(subId, tm)
+            result.putInt(BUNDLE_APN_STATE, apnCheck.state.wireCode)
+            result.putInt(BUNDLE_MODIFIED_APN_COUNT, apnCheck.count)
+            result.putStringArrayList(BUNDLE_MODIFIED_APN_NAMES, ArrayList(apnCheck.names))
+
             Log.i(
                 TAG,
                 "IMS capability snapshot: subId=$subId, registered=$imsRegistered, regTech=$regTech, " +
-                    "volte=$volte, vonr=$vonr, vowifi=$vowifi, vt=$vt, nrNsa=$nrNsa, nrSa=$nrSa",
+                    "volte=$volte, vonr=$vonr, vowifi=$vowifi, vt=$vt, nrNsa=$nrNsa, nrSa=$nrSa, " +
+                    "apnState=${apnCheck.state}(count=${apnCheck.count}, names=${apnCheck.names})",
             )
         }
         if (failure != null) {
@@ -160,6 +177,106 @@ class ImsCapabilityReader : SessionInstrumentation() {
             result.putString(BUNDLE_RESULT_MSG, failure.toPrivilegedErrorMessage())
         }
         finish(Activity.RESULT_OK, result)
+    }
+
+    private data class ApnCheckResult(
+        val state: ApnModificationState,
+        val count: Int = 0,
+        val names: List<String> = emptyList(),
+    )
+
+    /**
+     * 通过 TelephonyProvider 只读查询当前 SIM 是否存在非默认（edited != 0）的 APN 记录：
+     * 1) carriers/subId/<subId> 由系统按当前卡与 MVNO 过滤，检出用户/外部新增或修改的 APN；
+     * 2) carriers 主表补充检出用户/外部删除默认 APN 的记录（subId 视图会过滤 deleted 状态）。
+     * 仅读取 _id、name、apn、type、edited，绝不读取账号或密码列。
+     */
+    @SuppressLint("MissingPermission")
+    private fun queryApnModification(subId: Int, tm: TelephonyManager): ApnCheckResult = try {
+        val resolver = context.contentResolver
+        val projection = arrayOf(
+            Telephony.Carriers._ID,
+            Telephony.Carriers.NAME,
+            Telephony.Carriers.APN,
+            Telephony.Carriers.TYPE,
+            COLUMN_EDITED_STATUS,
+        )
+        val seenIds = LinkedHashSet<Long>()
+        val labels = LinkedHashSet<String>()
+        var queried = false
+
+        fun collectFromCursor(cursor: android.database.Cursor?) {
+            if (cursor == null) return
+            queried = true
+            cursor.use {
+                val idIdx = it.getColumnIndex(Telephony.Carriers._ID)
+                val nameIdx = it.getColumnIndex(Telephony.Carriers.NAME)
+                val apnIdx = it.getColumnIndex(Telephony.Carriers.APN)
+                val typeIdx = it.getColumnIndex(Telephony.Carriers.TYPE)
+                val editedIdx = it.getColumnIndex(COLUMN_EDITED_STATUS)
+                while (it.moveToNext()) {
+                    val edited = if (editedIdx >= 0) it.getInt(editedIdx) else APN_UNEDITED
+                    if (edited == APN_UNEDITED) continue
+                    val rowId = if (idIdx >= 0) it.getLong(idIdx) else -1L
+                    if (rowId >= 0 && !seenIds.add(rowId)) continue
+                    val name = if (nameIdx >= 0) it.getString(nameIdx)?.trim().orEmpty() else ""
+                    val apn = if (apnIdx >= 0) it.getString(apnIdx)?.trim().orEmpty() else ""
+                    val type = if (typeIdx >= 0) it.getString(typeIdx)?.trim().orEmpty() else ""
+                    val label = when {
+                        apn.isNotEmpty() && name.isNotEmpty() && !name.equals(apn, ignoreCase = true) -> "$name ($apn)"
+                        apn.isNotEmpty() -> apn
+                        name.isNotEmpty() -> name
+                        type.isNotEmpty() -> type
+                        else -> "#$rowId"
+                    }
+                    labels.add(label)
+                }
+            }
+        }
+
+        val subUri = Uri.withAppendedPath(Telephony.Carriers.CONTENT_URI, "subId/$subId")
+        collectFromCursor(resolver.query(subUri, projection, null, null, null))
+
+        // carriers/subId/<subId> 会过滤 USER_DELETED(2/3) 与 CARRIER_DELETED(5/6)，按当前运营商补充检查删除记录。
+        val mccmnc = tm.simOperator.orEmpty()
+        val carrierId = tm.simSpecificCarrierId
+        val matchClauses = mutableListOf<String>()
+        val matchArgs = mutableListOf<String>()
+        if (mccmnc.isNotBlank()) {
+            matchClauses += "${Telephony.Carriers.NUMERIC} = ?"
+            matchArgs += mccmnc
+        }
+        if (carrierId != TelephonyManager.UNKNOWN_CARRIER_ID) {
+            matchClauses += "${Telephony.Carriers.CARRIER_ID} = ?"
+            matchArgs += carrierId.toString()
+        }
+        if (matchClauses.isNotEmpty()) {
+            val deletedSelection = "(${matchClauses.joinToString(" OR ")}) AND " +
+                "$COLUMN_EDITED_STATUS IN (2, 3, 5, 6) AND " +
+                "(${Telephony.Carriers.MVNO_TYPE} IS NULL OR ${Telephony.Carriers.MVNO_TYPE} = '')"
+            collectFromCursor(
+                resolver.query(
+                    Telephony.Carriers.CONTENT_URI,
+                    projection,
+                    deletedSelection,
+                    matchArgs.toTypedArray(),
+                    null,
+                ),
+            )
+        }
+
+        when {
+            !queried -> ApnCheckResult(ApnModificationState.UNKNOWN)
+            seenIds.isNotEmpty() || labels.isNotEmpty() -> ApnCheckResult(
+                state = ApnModificationState.MODIFIED,
+                count = maxOf(seenIds.size, labels.size),
+                names = labels.take(3),
+            )
+            else -> ApnCheckResult(ApnModificationState.UNMODIFIED)
+        }
+    } catch (e: Throwable) {
+        Log.w(TAG, "Failed to inspect APN modification state for subId=$subId", e)
+        ApnCheckResult(ApnModificationState.UNKNOWN)
     }
 
     /**

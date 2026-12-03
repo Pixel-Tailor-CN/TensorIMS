@@ -32,6 +32,18 @@ enum class VoLteDisplayState {
     UNAVAILABLE,
 }
 
+/** 当前 SIM 的 APN 数据库修改状态（只读检测，用于排查手动改 APN 或第三方工具导致的 IMS 注册失败）。 */
+enum class ApnModificationState(val wireCode: Int) {
+    UNKNOWN(-1),
+    UNMODIFIED(0),
+    MODIFIED(1);
+
+    companion object {
+        fun fromWireCode(code: Int): ApnModificationState =
+            entries.firstOrNull { it.wireCode == code } ?: UNKNOWN
+    }
+}
+
 @Immutable
 data class ImsCapabilityStatus(
     val isRegistered: Boolean = false,
@@ -42,6 +54,9 @@ data class ImsCapabilityStatus(
     val isVtAvailable: Boolean = false,
     val isNrNsaAvailable: Boolean = false,
     val isNrSaAvailable: Boolean = false,
+    val apnState: ApnModificationState = ApnModificationState.UNKNOWN,
+    val modifiedApnCount: Int = 0,
+    val modifiedApnNames: List<String> = emptyList(),
 ) {
     val voLteDisplayState: VoLteDisplayState
         get() = when {

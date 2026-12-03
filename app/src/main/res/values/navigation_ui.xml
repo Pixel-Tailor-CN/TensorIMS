@@ -16,6 +16,12 @@
     <string name="ims_volte_active_on_wifi">Active via VoWiFi</string>
     <string name="ims_volte_standby_on_5g_sa">5G SA standby</string>
     <string name="ims_5g_volte_note">While camped on 5G SA, Android reports real-time voice capability only for the active registration technology. Calls use VoNR when enabled, or fall back to 4G VoLTE (EPS Fallback) during a call.</string>
+    <string name="ims_apn_default">System default</string>
+    <string name="ims_apn_modified">Modified (%1$d)</string>
+    <string name="ims_apn_modified_title">Modified APN detected</string>
+    <string name="ims_apn_modified_warning">Found %1$d modified, added, or deleted APN record(s) for this SIM. Manually adding an ims APN or changing APNs with third-party tools often breaks IMS registration. Reset APNs to default in Android Settings before testing or reporting IMS issues.</string>
+    <string name="ims_apn_modified_warning_with_names">Found %1$d modified, added, or deleted APN record(s) for this SIM (%2$s). Manually adding an ims APN or changing APNs with third-party tools often breaks IMS registration. Reset APNs to default in Android Settings before testing or reporting IMS issues.</string>
+    <string name="ims_open_apn_settings">Open APN settings</string>
     <string name="nav_snapshot_note">A snapshot of the current network state. Unavailable capabilities do not necessarily indicate a configuration problem.</string>
     <string name="nav_restart_done">Restart request completed. Refreshing status; check the latest result to confirm registration.</string>
     <string name="nav_restart_failed">Restart did not complete. Check the privilege connection and error message before retrying.</string>

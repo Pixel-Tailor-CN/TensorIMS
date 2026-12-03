@@ -10,6 +10,7 @@ import app.mystery0.ims.tensor.privilege.SimReadResult
 import app.mystery0.ims.tensor.bridge.BridgeProtocol
 import app.mystery0.ims.tensor.bridge.CarrierResetCompletionPolicy
 import app.mystery0.ims.tensor.model.CarrierConfigResetResult
+import app.mystery0.ims.tensor.model.ApnModificationState
 import app.mystery0.ims.tensor.model.CaptivePortalSettings
 import app.mystery0.ims.tensor.model.ImsCapabilityStatus
 import app.mystery0.ims.tensor.model.ImsRegistrationTech
@@ -212,6 +213,11 @@ class ShizukuProvider : ShizukuProvider() {
                 isVtAvailable = result.getBoolean(ImsCapabilityReader.BUNDLE_VT),
                 isNrNsaAvailable = result.getBoolean(ImsCapabilityReader.BUNDLE_NR_NSA),
                 isNrSaAvailable = result.getBoolean(ImsCapabilityReader.BUNDLE_NR_SA),
+                apnState = ApnModificationState.fromWireCode(
+                    result.getInt(ImsCapabilityReader.BUNDLE_APN_STATE, ApnModificationState.UNKNOWN.wireCode),
+                ),
+                modifiedApnCount = result.getInt(ImsCapabilityReader.BUNDLE_MODIFIED_APN_COUNT, 0),
+                modifiedApnNames = result.getStringArrayList(ImsCapabilityReader.BUNDLE_MODIFIED_APN_NAMES).orEmpty(),
             )
         }
 

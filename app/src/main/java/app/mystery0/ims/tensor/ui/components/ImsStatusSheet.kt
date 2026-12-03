@@ -1,5 +1,8 @@
 package app.mystery0.ims.tensor.ui.components
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,9 +10,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.mystery0.ims.tensor.R
+import app.mystery0.ims.tensor.model.ApnModificationState
 import app.mystery0.ims.tensor.model.ImsCapabilityStatus
 import app.mystery0.ims.tensor.model.ImsRegistrationTech
 import app.mystery0.ims.tensor.model.SimSelection
@@ -106,6 +112,14 @@ private fun ImsStatusContent(
             }
             status == null -> Text(stringResource(R.string.load_system_config_error), color = MaterialTheme.colorScheme.error)
             else -> status?.let { value ->
+                val context = LocalContext.current
+                if (value.apnState == ApnModificationState.MODIFIED) {
+                    ApnModifiedWarningCard(
+                        count = value.modifiedApnCount,
+                        names = value.modifiedApnNames,
+                        onOpenApnSettings = { openApnSettings(context, target.subId) },
+                    )
+                }
                 StatusRow(
                     label = "IMS",
                     value = stringResource(if (value.isRegistered) R.string.ims_status_registered else R.string.ims_status_not_registered),
@@ -142,6 +156,12 @@ private fun ImsStatusContent(
                         tone = if (available) StatusTone.POSITIVE else StatusTone.NEUTRAL,
                     )
                 }
+                val (apnLabel, apnTone) = when (value.apnState) {
+                    ApnModificationState.UNMODIFIED -> stringResource(R.string.ims_apn_default) to StatusTone.POSITIVE
+                    ApnModificationState.MODIFIED -> stringResource(R.string.ims_apn_modified, value.modifiedApnCount) to StatusTone.WARNING
+                    ApnModificationState.UNKNOWN -> stringResource(R.string.ims_reg_tech_unknown) to StatusTone.NEUTRAL
+                }
+                StatusRow("APN", apnLabel, apnTone)
                 if (value.voLteDisplayState == VoLteDisplayState.ACTIVE_ON_NR ||
                     value.voLteDisplayState == VoLteDisplayState.STANDBY_ON_5G_SA) {
                     Text(
@@ -188,18 +208,71 @@ private fun ImsStatusContent(
     }
 }
 
-private enum class StatusTone { POSITIVE, INFO, NEUTRAL }
+private enum class StatusTone { POSITIVE, INFO, WARNING, NEUTRAL }
+
+@Composable
+private fun ApnModifiedWarningCard(
+    count: Int,
+    names: List<String>,
+    onOpenApnSettings: () -> Unit,
+) {
+    val detail = if (names.isNotEmpty()) {
+        stringResource(R.string.ims_apn_modified_warning_with_names, count, names.joinToString(", "))
+    } else {
+        stringResource(R.string.ims_apn_modified_warning, count)
+    }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = stringResource(R.string.ims_apn_modified_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(text = detail, style = MaterialTheme.typography.bodySmall)
+            TextButton(
+                onClick = onOpenApnSettings,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.ims_open_apn_settings),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+private fun openApnSettings(context: Context, subId: Int) {
+    val candidates = listOf(
+        Intent(Settings.ACTION_APN_SETTINGS).putExtra(Settings.EXTRA_SUB_ID, subId),
+        Intent(Settings.ACTION_APN_SETTINGS),
+        Intent(Settings.ACTION_NETWORK_OPERATOR_SETTINGS),
+        Intent(Settings.ACTION_WIRELESS_SETTINGS),
+    )
+    for (intent in candidates) {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isSuccess) return
+    }
+}
 
 @Composable
 private fun StatusRow(label: String, value: String, tone: StatusTone) {
     val containerColor = when (tone) {
         StatusTone.POSITIVE -> MaterialTheme.colorScheme.primaryContainer
         StatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer
+        StatusTone.WARNING -> MaterialTheme.colorScheme.errorContainer
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val contentColor = when (tone) {
         StatusTone.POSITIVE -> MaterialTheme.colorScheme.onPrimaryContainer
         StatusTone.INFO -> MaterialTheme.colorScheme.onSecondaryContainer
+        StatusTone.WARNING -> MaterialTheme.colorScheme.onErrorContainer
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
