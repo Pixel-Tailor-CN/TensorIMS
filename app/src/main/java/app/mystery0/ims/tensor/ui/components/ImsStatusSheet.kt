@@ -11,7 +11,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.mystery0.ims.tensor.R
 import app.mystery0.ims.tensor.model.ImsCapabilityStatus
+import app.mystery0.ims.tensor.model.ImsRegistrationTech
 import app.mystery0.ims.tensor.model.SimSelection
+import app.mystery0.ims.tensor.model.VoLteDisplayState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
@@ -104,11 +106,49 @@ private fun ImsStatusContent(
             }
             status == null -> Text(stringResource(R.string.load_system_config_error), color = MaterialTheme.colorScheme.error)
             else -> status?.let { value ->
-                StatusRow("IMS", stringResource(if (value.isRegistered) R.string.ims_status_registered else R.string.ims_status_not_registered), value.isRegistered)
-                listOf("VoLTE" to value.isVolteAvailable, "VoWiFi" to value.isVoWifiAvailable,
-                    "VoNR" to value.isVoNrAvailable, stringResource(R.string.vt) to value.isVtAvailable,
-                    "NR NSA" to value.isNrNsaAvailable, "NR SA" to value.isNrSaAvailable).forEach { (name, available) ->
-                    StatusRow(name, stringResource(if (available) R.string.status_available else R.string.status_unavailable), available)
+                StatusRow(
+                    label = "IMS",
+                    value = stringResource(if (value.isRegistered) R.string.ims_status_registered else R.string.ims_status_not_registered),
+                    tone = if (value.isRegistered) StatusTone.POSITIVE else StatusTone.NEUTRAL,
+                )
+                val (regTechLabel, regTechTone) = when (value.registrationTech) {
+                    ImsRegistrationTech.LTE -> stringResource(R.string.ims_reg_tech_lte) to StatusTone.INFO
+                    ImsRegistrationTech.NR -> stringResource(R.string.ims_reg_tech_nr) to StatusTone.INFO
+                    ImsRegistrationTech.IWLAN -> stringResource(R.string.ims_reg_tech_iwlan) to StatusTone.INFO
+                    ImsRegistrationTech.CROSS_SIM -> stringResource(R.string.ims_reg_tech_cross_sim) to StatusTone.INFO
+                    ImsRegistrationTech.THREE_G -> stringResource(R.string.ims_reg_tech_3g) to StatusTone.INFO
+                    ImsRegistrationTech.NONE -> stringResource(R.string.ims_status_not_registered) to StatusTone.NEUTRAL
+                    ImsRegistrationTech.UNKNOWN -> stringResource(R.string.ims_reg_tech_unknown) to StatusTone.NEUTRAL
+                }
+                StatusRow(stringResource(R.string.ims_reg_tech), regTechLabel, regTechTone)
+                val (voLteLabel, voLteTone) = when (value.voLteDisplayState) {
+                    VoLteDisplayState.AVAILABLE -> stringResource(R.string.status_available) to StatusTone.POSITIVE
+                    VoLteDisplayState.ACTIVE_ON_NR -> stringResource(R.string.ims_volte_active_on_nr) to StatusTone.INFO
+                    VoLteDisplayState.ACTIVE_ON_WIFI -> stringResource(R.string.ims_volte_active_on_wifi) to StatusTone.INFO
+                    VoLteDisplayState.STANDBY_ON_5G_SA -> stringResource(R.string.ims_volte_standby_on_5g_sa) to StatusTone.INFO
+                    VoLteDisplayState.UNAVAILABLE -> stringResource(R.string.status_unavailable) to StatusTone.NEUTRAL
+                }
+                StatusRow("VoLTE", voLteLabel, voLteTone)
+                listOf(
+                    "VoNR" to value.isVoNrAvailable,
+                    "VoWiFi" to value.isVoWifiAvailable,
+                    stringResource(R.string.vt) to value.isVtAvailable,
+                    "NR NSA" to value.isNrNsaAvailable,
+                    "NR SA" to value.isNrSaAvailable,
+                ).forEach { (name, available) ->
+                    StatusRow(
+                        label = name,
+                        value = stringResource(if (available) R.string.status_available else R.string.status_unavailable),
+                        tone = if (available) StatusTone.POSITIVE else StatusTone.NEUTRAL,
+                    )
+                }
+                if (value.voLteDisplayState == VoLteDisplayState.ACTIVE_ON_NR ||
+                    value.voLteDisplayState == VoLteDisplayState.STANDBY_ON_5G_SA) {
+                    Text(
+                        stringResource(R.string.ims_5g_volte_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 Text(stringResource(R.string.nav_snapshot_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -148,13 +188,23 @@ private fun ImsStatusContent(
     }
 }
 
+private enum class StatusTone { POSITIVE, INFO, NEUTRAL }
+
 @Composable
-private fun StatusRow(label: String, value: String, available: Boolean) {
+private fun StatusRow(label: String, value: String, tone: StatusTone) {
+    val containerColor = when (tone) {
+        StatusTone.POSITIVE -> MaterialTheme.colorScheme.primaryContainer
+        StatusTone.INFO -> MaterialTheme.colorScheme.secondaryContainer
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = when (tone) {
+        StatusTone.POSITIVE -> MaterialTheme.colorScheme.onPrimaryContainer
+        StatusTone.INFO -> MaterialTheme.colorScheme.onSecondaryContainer
+        StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Surface(shape = MaterialTheme.shapes.small,
-            color = if (available) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (available) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant) {
+        Surface(shape = MaterialTheme.shapes.small, color = containerColor, contentColor = contentColor) {
             Text(value, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
         }
     }

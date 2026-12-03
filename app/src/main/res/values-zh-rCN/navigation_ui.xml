@@ -5,6 +5,17 @@
     <string name="nav_all_sims_hint">批量配置所有活动 SIM</string>
     <string name="nav_sim_slot">SIM %1$d</string>
     <string name="nav_close">关闭</string>
+    <string name="ims_reg_tech">IMS 注册制式</string>
+    <string name="ims_reg_tech_lte">4G LTE</string>
+    <string name="ims_reg_tech_nr">5G NR</string>
+    <string name="ims_reg_tech_iwlan">Wi-Fi</string>
+    <string name="ims_reg_tech_cross_sim">跨 SIM</string>
+    <string name="ims_reg_tech_3g">3G</string>
+    <string name="ims_reg_tech_unknown">未知</string>
+    <string name="ims_volte_active_on_nr">当前走 5G VoNR</string>
+    <string name="ims_volte_active_on_wifi">当前走 Wi-Fi 通话</string>
+    <string name="ims_volte_standby_on_5g_sa">5G SA 待机</string>
+    <string name="ims_5g_volte_note">当前驻留 5G SA，系统仅报告当前注册制式的实时语音能力；启用 VoNR 时直接走 5G 语音，未启用 VoNR 时通话会通过 EPS Fallback 回落至 4G 使用 VoLTE。</string>
     <string name="nav_snapshot_note">当前读取的状态快照，可能随网络变化；功能不可用不一定表示配置异常。</string>
     <string name="nav_restart_done">重启请求已完成，正在重新读取状态；是否注册成功请以最新结果为准。</string>
     <string name="nav_restart_failed">重启未完成，请检查特权连接及错误提示后重试。</string>

@@ -5,6 +5,17 @@
     <string name="nav_all_sims_hint">Configure all active SIMs together</string>
     <string name="nav_sim_slot">SIM %1$d</string>
     <string name="nav_close">Close</string>
+    <string name="ims_reg_tech">IMS registration tech</string>
+    <string name="ims_reg_tech_lte">4G LTE</string>
+    <string name="ims_reg_tech_nr">5G NR</string>
+    <string name="ims_reg_tech_iwlan">Wi-Fi</string>
+    <string name="ims_reg_tech_cross_sim">Cross-SIM</string>
+    <string name="ims_reg_tech_3g">3G</string>
+    <string name="ims_reg_tech_unknown">Unknown</string>
+    <string name="ims_volte_active_on_nr">Active via VoNR</string>
+    <string name="ims_volte_active_on_wifi">Active via VoWiFi</string>
+    <string name="ims_volte_standby_on_5g_sa">5G SA standby</string>
+    <string name="ims_5g_volte_note">While camped on 5G SA, Android reports real-time voice capability only for the active registration technology. Calls use VoNR when enabled, or fall back to 4G VoLTE (EPS Fallback) during a call.</string>
     <string name="nav_snapshot_note">A snapshot of the current network state. Unavailable capabilities do not necessarily indicate a configuration problem.</string>
     <string name="nav_restart_done">Restart request completed. Refreshing status; check the latest result to confirm registration.</string>
     <string name="nav_restart_failed">Restart did not complete. Check the privilege connection and error message before retrying.</string>

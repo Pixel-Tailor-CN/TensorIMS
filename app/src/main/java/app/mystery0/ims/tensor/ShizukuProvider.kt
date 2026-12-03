@@ -12,6 +12,7 @@ import app.mystery0.ims.tensor.bridge.CarrierResetCompletionPolicy
 import app.mystery0.ims.tensor.model.CarrierConfigResetResult
 import app.mystery0.ims.tensor.model.CaptivePortalSettings
 import app.mystery0.ims.tensor.model.ImsCapabilityStatus
+import app.mystery0.ims.tensor.model.ImsRegistrationTech
 import app.mystery0.ims.tensor.model.PersistentVolteState
 import app.mystery0.ims.tensor.model.SimSelection
 import app.mystery0.ims.tensor.model.TargetConfigProtocol
@@ -202,6 +203,9 @@ class ShizukuProvider : ShizukuProvider() {
             }
             return ImsCapabilityStatus(
                 isRegistered = result.getBoolean(ImsCapabilityReader.BUNDLE_IMS_REGISTERED),
+                registrationTech = ImsRegistrationTech.fromWireCode(
+                    result.getInt(ImsCapabilityReader.BUNDLE_REG_TECH, ImsRegistrationTech.UNKNOWN.wireCode),
+                ),
                 isVolteAvailable = result.getBoolean(ImsCapabilityReader.BUNDLE_VOLTE),
                 isVoWifiAvailable = result.getBoolean(ImsCapabilityReader.BUNDLE_VOWIFI),
                 isVoNrAvailable = result.getBoolean(ImsCapabilityReader.BUNDLE_VONR),
