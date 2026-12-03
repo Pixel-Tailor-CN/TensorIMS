@@ -1,0 +1,8 @@
+[Added]
+- Mobile data IPv6 in System Network to switch each SIM's default internet APN to IPv4/IPv6 dual-stack with one-tap restore.
+- Export diagnostic report in App Settings (replacing the log viewer) for auto-redacted radio logs and telephony snapshots.
+- IMS APN modification warning and APN Settings shortcut in IMS status.
+
+[Fixed]
+- 5G NR IMS registration tech reading and VoLTE showing unavailable on 5G.
+- CarrierConfig read-back mismatch locking recovery mode.

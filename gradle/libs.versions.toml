@@ -1,6 +1,6 @@
 [versions]
-agp = "9.5.2"
-kotlin = "2.4.21"
+agp = "9.5.3"
+kotlin = "2.5.0"
 
 app-version = "4.0.5"
 android-compileSdk = "37"
@@ -17,7 +17,7 @@ coreKtx = "1.19.1"
 lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.0"
 navigation = "2.10.2"
-composeBom = "2026.11.01"
+composeBom = "2026.12.00"
 material3 = "1.5.0"
 androidx-splashscreen = "1.2.0"
 lifecycle = "2.11.1"
