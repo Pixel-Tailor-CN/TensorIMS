@@ -22,17 +22,18 @@ class BridgePolicyTest {
     }
     @Test fun versionUnknownOperationReplayAndExpiryAreRejected() {
         val p = policy(); assertTrue(p.handshake("challenge", 110))
-        assertEquals("VERSION_MISMATCH", p.accept(2, "one", 1, "READ_SIMS", 200, 120))
-        assertEquals("INVALID_OPERATION", p.accept(1, "one", 1, "RUN_SHELL", 200, 120))
-        assertEquals("SESSION_EXPIRED", p.accept(1, "one", 1, "READ_SIMS", 119, 120))
-        assertNull(p.accept(1, "one", 1, "READ_SIMS", 200, 120))
+        val v = BridgePolicy.PROTOCOL_VERSION
+        assertEquals("VERSION_MISMATCH", p.accept(v - 1, "one", 1, "READ_SIMS", 200, 120))
+        assertEquals("INVALID_OPERATION", p.accept(v, "one", 1, "RUN_SHELL", 200, 120))
+        assertEquals("SESSION_EXPIRED", p.accept(v, "one", 1, "READ_SIMS", 119, 120))
+        assertNull(p.accept(v, "one", 1, "READ_SIMS", 200, 120))
         p.complete("one", 1, true)
-        assertEquals("REPLAY_REJECTED", p.accept(1, "one", 1, "READ_SIMS", 220, 130))
-        assertEquals("STALE_EPOCH", p.accept(1, "two", 0, "READ_SIMS", 220, 130))
+        assertEquals("REPLAY_REJECTED", p.accept(v, "one", 1, "READ_SIMS", 220, 130))
+        assertEquals("STALE_EPOCH", p.accept(v, "two", 0, "READ_SIMS", 220, 130))
     }
     @Test fun deathAndLeaseNeverKillRunningOperation() {
         val p = policy(); p.handshake("challenge", 110)
-        p.accept(1, "one", 1, "APPLY_CONFIG", 200, 120)
+        p.accept(BridgePolicy.PROTOCOL_VERSION, "one", 1, "APPLY_CONFIG", 200, 120)
         p.clientDied(150)
         assertFalse(p.mayShutdown(5000))
         p.complete("one", 1, true)
@@ -40,10 +41,10 @@ class BridgePolicyTest {
     }
     @Test fun failedCleanupBlocksShutdownAndFurtherRequests() {
         val p = policy(); p.handshake("challenge", 110)
-        p.accept(1, "one", 1, "APPLY_CONFIG", 200, 120)
+        p.accept(BridgePolicy.PROTOCOL_VERSION, "one", 1, "APPLY_CONFIG", 200, 120)
         p.complete("one", 1, false)
         assertFalse(p.mayShutdown(5000))
-        assertEquals("CLEANUP_FAILED", p.accept(1, "two", 1, "READ_SIMS", 200, 130))
+        assertEquals("CLEANUP_FAILED", p.accept(BridgePolicy.PROTOCOL_VERSION, "two", 1, "READ_SIMS", 200, 130))
     }
     @Test fun failedAcquisitionNeverCleansSomeoneElsesDelegation() {
         val lease = DelegationLease()
@@ -87,9 +88,9 @@ class BridgePolicyTest {
 
     @Test fun staleCompletionCannotReleaseANewerOperation() {
         val p = policy(); p.handshake("challenge", 110)
-        p.accept(1, "one", 1, "APPLY_CONFIG", 200, 120)
+        p.accept(BridgePolicy.PROTOCOL_VERSION, "one", 1, "APPLY_CONFIG", 200, 120)
         assertTrue(p.complete("one", 1, true))
-        assertNull(p.accept(1, "two", 2, "APPLY_CONFIG", 300, 130))
+        assertNull(p.accept(BridgePolicy.PROTOCOL_VERSION, "two", 2, "APPLY_CONFIG", 300, 130))
         assertFalse(p.complete("one", 1, true))
         assertTrue(p.isActive)
     }
@@ -97,12 +98,12 @@ class BridgePolicyTest {
     @Test fun shutdownRevokesBeforeDelayedProcessExit() {
         val p = policy(); p.handshake("challenge", 110); p.confirmClient()
         assertTrue(p.requestShutdown())
-        assertEquals("AUTH_FAILED", p.accept(1, "one", 1, "APPLY_CONFIG", 200, 120))
+        assertEquals("AUTH_FAILED", p.accept(BridgePolicy.PROTOCOL_VERSION, "one", 1, "APPLY_CONFIG", 200, 120))
     }
     @Test fun expiredLeaseClaimRejectsConcurrentRequest() {
         val p = policy(); p.handshake("challenge", 110)
         assertTrue(p.claimExpiredShutdown(1200))
-        assertEquals("AUTH_FAILED", p.accept(1, "one", 1, "READ_SIMS", 1300, 1201))
+        assertEquals("AUTH_FAILED", p.accept(BridgePolicy.PROTOCOL_VERSION, "one", 1, "READ_SIMS", 1300, 1201))
     }
 
     @Test fun deadConnectionCanBeReplacedWithoutStaleDeathRevokingNewChallenge() {

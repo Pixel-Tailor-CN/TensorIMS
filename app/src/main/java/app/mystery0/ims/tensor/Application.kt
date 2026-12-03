@@ -20,7 +20,6 @@ class Application : Application() {
         super.onCreate()
         // 配置保存在凭据加密存储中；首次解锁前不能读取或创建 SharedPreferences。
         if (getSystemService(UserManager::class.java).isUserUnlocked) {
-            LogcatRepository.setAutomaticCapture(settings.autoCapture.value)
             PrivilegeRuntime.initialize(this)
             embeddedAutoStart.start(this)
             autoRestore.start()
@@ -30,7 +29,6 @@ class Application : Application() {
                 override fun onReceive(context: Context, intent: Intent) {
                     if (intent.action != Intent.ACTION_USER_UNLOCKED) return
                     unregisterReceiver(this)
-                    LogcatRepository.setAutomaticCapture(settings.autoCapture.value)
                     PrivilegeRuntime.initialize(this@Application)
                     embeddedAutoStart.start(this@Application)
                     autoRestore.start()
@@ -45,6 +43,5 @@ class Application : Application() {
         super.onTerminate()
         if (restoreDelegate.isInitialized()) autoRestore.close()
         if (autoStartDelegate.isInitialized()) embeddedAutoStart.close()
-        LogcatRepository.stopAndClear()
     }
 }

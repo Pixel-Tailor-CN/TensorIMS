@@ -12,7 +12,7 @@
     <string name="security_patch_version">Security Patch Version: %s</string>
     <string name="request_permission">Request Permission</string>
     <string name="auto_restore_result_success">Configs automatically applied to %1$d SIM(s)</string>
-    <string name="auto_restore_result_failed">Auto apply failed for %1$d SIM(s). Open the app to view logs.</string>
+    <string name="auto_restore_result_failed">Auto apply failed for %1$d SIM(s). Open the app to check status or export a diagnostic report.</string>
     <string name="auto_restore_result_partial">Auto apply: %1$d SIM(s) succeeded, %2$d failed</string>
     <string name="auto_restore_notification_title">Automatic config apply result</string>
     <string name="auto_restore_notification_channel">Automatic config apply results</string>
@@ -37,8 +37,6 @@
     <string name="advanced_tools">Advanced tools</string>
     <string name="advanced_tools_summary">Enable or restore persistent VoLTE</string>
     <string name="advanced_tools_single_sim_hint">Select a single SIM on the home screen to use SIM-specific advanced operations.</string>
-    <string name="application_logs">Application logs</string>
-    <string name="application_logs_summary">View and export TensorIMS logs for troubleshooting.</string>
     <string name="restart_ims_confirm">Restart IMS for %1$s? Calls and network registration may be briefly interrupted. Carrier configuration will not be cleared.</string>
     <string name="reset_config_confirm">Reset carrier configuration for %1$s? This clears all CarrierConfig overrides for this SIM after restoring any backed-up persistent VoLTE settings. On success, pending edits for this SIM will be discarded and configuration reloaded. On failure, the draft is retained; check the result before retrying.</string>
     <string name="back">Back</string>
@@ -144,11 +142,6 @@
     <!-- Messages -->
     <string name="config_success_reset_message">Configuration reset!</string>
     <string name="config_failed">Configuration failed: %s</string>
-
-    <!-- Logcat -->
-    <string name="export_logcat">Export logs</string>
-    <string name="export_logcat_failed">Could not export logs. Please try again.</string>
-    <string name="title_filter_log_level">Select filter log level</string>
 
     <!-- Persistent VoLTE -->
     <string name="persistent_volte_title">Persistent VoLTE (Experimental)</string>

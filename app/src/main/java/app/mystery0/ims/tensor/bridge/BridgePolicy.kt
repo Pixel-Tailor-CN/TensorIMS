@@ -28,7 +28,7 @@ class BridgePolicy(
     fun accept(version: Int, id: String, generation: Long, operation: String, expiresAt: Long, now: Long): String? {
         if (!authenticated || deadAt != null || closing) return "AUTH_FAILED"
         if (uncertainCleanup) return "CLEANUP_FAILED"
-        if (version != 1) return "VERSION_MISMATCH"
+        if (version != PROTOCOL_VERSION) return "VERSION_MISMATCH"
         if (operation !in OPERATIONS) return "INVALID_OPERATION"
         if (expiresAt <= now || expiresAt - now > MAX_REQUEST_MS) return "SESSION_EXPIRED"
         if (!id.matches(Regex("[A-Za-z0-9-]{1,80}"))) return "INVALID_OPERATION_ID"
@@ -65,6 +65,7 @@ class BridgePolicy(
     val isActive: Boolean get() = active
     val cleanupFailed: Boolean get() = uncertainCleanup
     companion object {
+        const val PROTOCOL_VERSION = 2
         const val MAX_REQUEST_MS = 120_000L
         val OPERATIONS = setOf("READ_SIMS", "READ_CAPABILITIES", "READ_CONFIG", "APPLY_CONFIG", "BROKER_CONFIG",
             "RESET_IMS", "READ_PERSISTENT_VOLTE", "SET_PERSISTENT_VOLTE", "RESTORE_PERSISTENT_VOLTE",

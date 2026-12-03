@@ -26,10 +26,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".ui.LogcatActivity"
-            android:exported="false"
-            android:theme="@style/Theme.TensorIMS" />
 
         <service
             android:name=".embedded.WirelessAdbService"

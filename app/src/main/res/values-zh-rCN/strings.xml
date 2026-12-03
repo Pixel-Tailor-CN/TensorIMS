@@ -12,7 +12,7 @@
     <string name="security_patch_version">系统安全补丁版本：%s</string>
     <string name="request_permission">请求权限</string>
     <string name="auto_restore_result_success">已自动应用 %1$d 张 SIM 的配置</string>
-    <string name="auto_restore_result_failed">%1$d 张 SIM 自动应用失败，请打开应用查看日志</string>
+    <string name="auto_restore_result_failed">%1$d 张 SIM 自动应用失败，请打开应用检查状态或导出诊断报告</string>
     <string name="auto_restore_result_partial">自动应用：%1$d 张 SIM 成功，%2$d 张失败</string>
     <string name="auto_restore_notification_title">自动应用配置结果</string>
     <string name="auto_restore_notification_channel">自动应用配置结果</string>
@@ -37,8 +37,6 @@
     <string name="advanced_tools">高级工具</string>
     <string name="advanced_tools_summary">持久化 VoLTE 的启用与恢复</string>
     <string name="advanced_tools_single_sim_hint">请先在首页选择单张 SIM，再使用与 SIM 相关的高级操作。</string>
-    <string name="application_logs">应用日志</string>
-    <string name="application_logs_summary">查看并导出 TensorIMS 日志用于问题排查。</string>
     <string name="restart_ims_confirm">重启 %1$s 的 IMS？可能短暂影响通话和网络注册，不会清除运营商配置。</string>
     <string name="reset_config_confirm">重置 %1$s 的运营商配置？将清除该卡全部 CarrierConfig 覆盖，并先恢复已备份的持久化 VoLTE 原设置。成功后会丢弃该卡未应用的修改并重新读取配置；失败时保留草稿，请检查结果后重试。</string>
     <string name="back">返回</string>
@@ -144,11 +142,6 @@
     <!-- Messages -->
     <string name="config_success_reset_message">配置已重置！</string>
     <string name="config_failed">配置失败：%s</string>
-
-    <!-- Logcat -->
-    <string name="title_filter_log_level">请选择日志过滤等级</string>
-    <string name="export_logcat">导出日志</string>
-    <string name="export_logcat_failed">日志导出失败，请重试。</string>
 
     <!-- 持久化 VoLTE 即时操作 -->
     <string name="persistent_volte_title">持久化 VoLTE（实验性）</string>

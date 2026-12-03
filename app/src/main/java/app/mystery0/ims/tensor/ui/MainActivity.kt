@@ -1,6 +1,5 @@
 package app.mystery0.ims.tensor.ui
 
-import android.content.Intent
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -129,19 +128,17 @@ class MainActivity : BaseActivity() {
             composable(TensorImsRoutes.APP_SETTINGS) {
                 val languageTag by appSettingsViewModel.languageTag.collectAsStateWithLifecycle()
                 val theme by appSettingsViewModel.theme.collectAsStateWithLifecycle()
-                val autoCapture by appSettingsViewModel.autoCapture.collectAsStateWithLifecycle()
+                val exportingDiagnostics by appSettingsViewModel.exportingDiagnostics.collectAsStateWithLifecycle()
                 LifecycleResumeEffect(Unit) {
                     appSettingsViewModel.refreshLanguage()
                     onPauseOrDispose { }
                 }
                 AppSettingsScreen(
                     theme = theme,
-                    autoCapture = autoCapture,
+                    backendReady = backendStatus.isReady,
+                    exportingDiagnostics = exportingDiagnostics,
                     onSelectTheme = appSettingsViewModel::selectTheme,
-                    onAutoCaptureChange = appSettingsViewModel::setAutoCapture,
-                    onOpenLogcat = {
-                        startActivity(Intent(this@MainActivity, LogcatActivity::class.java))
-                    },
+                    onExportDiagnostics = appSettingsViewModel::exportDiagnostics,
                     languageTag = languageTag,
                     supportedLanguageTags = appSettingsViewModel.supportedLanguageTags,
                     onSelectLanguage = appSettingsViewModel::selectLanguage,

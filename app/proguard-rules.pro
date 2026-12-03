@@ -44,6 +44,7 @@
 -keep class app.mystery0.ims.tensor.embedded.EmbeddedServerMain { public static void main(java.lang.String[]); }
 -keep class app.mystery0.ims.tensor.embedded.ComputerBootstrapMain { public static void main(java.lang.String[]); }
 -keep class app.mystery0.ims.tensor.bridge.** { *; }
+-keep class app.mystery0.ims.tensor.diagnostics.DiagnosticLogUserService { *; }
 -keep class app.mystery0.ims.tensor.privileged.** extends android.app.Instrumentation { *; }
 # 配对 JNI 的注册路径沿用上游第三方 ABI 契约，不能跟随第一方包名迁移。
 -keep class moe.shizuku.manager.adb.PairingContext { *; }

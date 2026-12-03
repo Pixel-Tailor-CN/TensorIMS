@@ -32,6 +32,7 @@ class EmbeddedServer(
     private val policy = BridgePolicy(identity.uid, identity.userId, identity.signer, challenge,
         SystemClock.elapsedRealtime(), BridgeProtocol.LEASE_MS)
     private val worker = Executors.newSingleThreadExecutor()
+    private val diagnosticWorker = Executors.newSingleThreadExecutor()
     private var clientToken: IBinder? = null
     private val death = IBinder.DeathRecipient {
         synchronized(lock) { policy.clientDied(SystemClock.elapsedRealtime()) }
@@ -119,6 +120,17 @@ class EmbeddedServer(
             Log.w("TensorIMSBridge", "Client result delivery failed")
         }
     }
+    override fun collectDiagnostic(targetId: Int, callback: IDiagnosticStreamCallback) {
+        synchronized(lock) {
+            authenticate()
+            check(clientToken?.isBinderAlive == true) { "AUTH_FAILED: client lease" }
+            policy.confirmClient()
+        }
+        diagnosticWorker.execute {
+            app.mystery0.ims.tensor.diagnostics.ShellDiagnosticCollector.collect(targetId, callback)
+        }
+    }
+
     override fun shutdownOwnedServer(requestedInstance: String): Boolean = synchronized(lock) {
         authenticate()
         if (requestedInstance != instanceId || !policy.requestShutdown()) return false

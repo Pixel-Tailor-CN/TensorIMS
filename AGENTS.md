@@ -59,14 +59,14 @@ TensorIMS 是一个面向 Google Pixel Tensor 设备的 Android 应用，用于�
 ## 核心包结构
 
 - `app.mystery0.ims.tensor.model`：数据模型和功能映射；`CaptivePortalSettings` 负责设备级联网检测地址的纯数据与校验。
-- `app.mystery0.ims.tensor.viewmodel`：界面状态和业务调度；`MainViewModel` 管理 SIM/IMS/Shizuku，`SystemNetworkViewModel` 管理设备级系统网络设置，`LogcatViewModel` 管理日志。
+- `app.mystery0.ims.tensor.viewmodel`：界面状态和业务调度；`MainViewModel` 管理 SIM/IMS/Shizuku，`SystemNetworkViewModel` 管理设备级系统网络设置，`AppSettingsViewModel` 管理应用设置与诊断报告导出。
 - `ImsConfigViewModel` 管理 IMS 目标配置的实时快照、待应用修改与逐卡结果；`TargetConfigMapper` 集中定义新协议的显式开关、系统默认参数恢复和仅可重置项目。
 - `app.mystery0.ims.tensor.ui`：Activity、Compose UI、组件和主题；`MainActivity` 只承担状态连接与导航承载。
 - `app.mystery0.ims.tensor.ui.screens`：首页、IMS 配置、系统网络、Captive Portal 和高级工具页面。
 - `app.mystery0.ims.tensor.ui.components`：跨页面复用的 Compose 组件。
 - `app.mystery0.ims.tensor.privileged`：通过 Instrumentation 执行的特权逻辑。
 - `ShizukuProvider.kt`：保留 Shizuku 客户端 Provider 与业务 facade，固定操作交由 `PrivilegeRuntime` 路由。
-- `LogcatRepository.kt`：应用日志采集和导出相关逻辑。
+- `app.mystery0.ims.tensor.diagnostics`：定向 IMS 诊断报告采集、流式自动脱敏与 ZIP 打包；双模式（内置 `EmbeddedServer` 与外置窄作用域 Shizuku `DiagnosticLogUserService`）共用固定整型白名单 `ShellDiagnosticCollector`，不接受任意命令字符串。
 - `ConfigurationRepository.kt`：共用配置历史、应用参数构造、自动恢复操作顺序和开机进度。
 - `AutoRestoreController.kt`：按用户开关监听 Shizuku 连接与授权结果，执行有限重试的自动恢复。
 - `EmbeddedAutoStartController.kt`：按独立开关处理有效前台进入、既有无线凭据预检查及有限 CONNECT；不配对、提权或修改自动恢复授权。
@@ -141,15 +141,15 @@ TensorIMS 是一个面向 Google Pixel Tensor 设备的 Android 应用，用于�
 - 自动来源携带可撤销的进程内许可，服务接纳、Runtime 锁内与 Binder 交付均复核；取消仅作用于自身请求，不影响后来创建的手动会话或已就绪服务。闲置停止后不在后台拉起，下次用户有效打开应用才可再尝试。开关不修改 `restore_paused`，不自动配对、创建身份、请求 root、开启无线调试或创建电脑等待。
 
 - “闲置时自动停止内置服务”默认关闭，延迟默认 2 分钟、可设整数 1–30 分钟，保存在各安装包独立的 `app_settings` 中。卡片仅在特权模式页内置服务就绪时显示，隐藏不重置偏好。
-- `EmbeddedIdleStopController` 观察整个应用的前后台状态（包括日志页）、无线启动、自动恢复和统一操作协调器；返回前台取消等待，后台任务结束后重新等待完整延迟。协调器完成代际防止快速任务的 busy 状态被合并后漏掉计时重置。
+- `EmbeddedIdleStopController` 观察整个应用的前后台状态、无线启动、自动恢复和统一操作协调器；返回前台取消等待，后台任务结束后重新等待完整延迟。协调器完成代际防止快速任务的 busy 状态被合并后漏掉计时重置。
 - 到期后经 `PrivilegeRuntime.stopEmbeddedWhenIdle` 和服务端双重检查，仅停止本包内置服务；操作结果未知、未完成日志或权限清理未确认时不强停。停止保留内置模式并递增 epoch，不删除配置、备份或配对信息，不自动重新启动，也不控制外置 Shizuku。
 - 计时不使用额外保活、闹钟、唤醒锁或前台服务，不保证精确时间。系统可能先回收应用；既有客户端死亡/租约安全退出机制不受开关影响，且必须等待任务结束与权限清理确认。文案不承诺立即退出、固定秒数退出、无需再次操作无线调试或明确省电收益。
 
 ## UI 信息架构约定
 
 - 应用设置通过首页右上角齿轮进入；语言使用 Android 13+ LocaleManager 持久化，空语言列表表示跟随系统，与系统应用语言设置同步；选择器语言列表读取 `locales_config.xml`，新增语言必须同时提供相应翻译资源。
-- 应用设置集中管理主题（默认跟随系统）、语言单选确认、自动日志、应用日志入口及版本/官网/Telegram 信息。主题与自动日志保存在独立 `app_settings` 偏好中，两包分别保存；主题同时作用于主界面和日志页。
-- 自动日志默认关闭；开启后应用进程在用户解锁后、自动恢复初始化之前启动采集，关闭后仅在日志页仍打开时继续。日志仅保留内存中最近 2000 条，不提供进程保活或跨进程结束的日志持久化。应用日志入口只放在设置页。
+- 应用设置集中管理主题（默认跟随系统）、语言单选确认、诊断报告导出入口及版本/官网/Telegram 信息。主题保存在独立 `app_settings` 偏好中，两包分别保存。
+- 诊断报告导出替代原应用内实时日志查看与常驻自动日志记录：点击后按后端状态弹出确认弹窗（后端未就绪时弹出警示确认框提示可能缺失关键系统/基带日志，允许用户选择“仍然导出”）；后端就绪时经双模式固定只读流式通道采集 `logcat -b main,system,radio -d`、`dumpsys carrier_config/phone/isub/telephony.registry` 及当前 SIM/IMS/APN 摘要，全量内容经 `DiagnosticRedactor` 自动脱敏后打包为 ZIP 分享；单项失败或后端未就绪/恢复态均不阻断打包。
 
 - 首页承担设备/Shizuku 状态、SIM 选择、IMS 状态入口、功能分类导航和自动恢复开关。特权模式入口归入设备卡，不与业务分类并列；单卡紧凑展示并绑定真实 subId，多卡保留所有 SIM 批量配置选择。IMS 状态使用底部面板，面板内按单卡读取、刷新及二次确认重启，不把能力推断当作实际注册技术。
 - IMS 配置页面以实时 CarrierConfig 初始化目标草稿，区分已读取、待应用、应用核对和失败状态；按“通话 / 网络 / 显示 / 自定义覆盖（恢复需重置）”分组，应用配置仍是主操作。预设与历史仅修改草稿，重新读取前确认丢弃未应用修改。

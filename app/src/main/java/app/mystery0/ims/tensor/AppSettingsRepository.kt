@@ -13,8 +13,6 @@ class AppSettingsRepository(context: Context) {
         AppTheme.entries.firstOrNull { it.name == preferences.getString("theme", null) } ?: AppTheme.SYSTEM,
     )
     val theme = _theme.asStateFlow()
-    private val _autoCapture = MutableStateFlow(preferences.getBoolean("auto_capture", false))
-    val autoCapture = _autoCapture.asStateFlow()
     private val _autoStartEnabled = MutableStateFlow(preferences.getBoolean("embedded_auto_start", false))
     val autoStartEnabled = _autoStartEnabled.asStateFlow()
 
@@ -44,11 +42,5 @@ class AppSettingsRepository(context: Context) {
     fun setTheme(theme: AppTheme) {
         preferences.edit().putString("theme", theme.name).apply()
         _theme.value = theme
-    }
-
-    fun setAutoCapture(enabled: Boolean) {
-        preferences.edit().putBoolean("auto_capture", enabled).apply()
-        _autoCapture.value = enabled
-        LogcatRepository.setAutomaticCapture(enabled)
     }
 }

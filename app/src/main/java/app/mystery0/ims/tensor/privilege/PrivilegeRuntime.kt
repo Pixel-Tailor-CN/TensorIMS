@@ -735,6 +735,102 @@ object PrivilegeRuntime {
         }
     }
 
+    /**
+     * 在短超时协调锁内提供只读诊断通道；不写 OperationJournal，不修改恢复态状态机。
+     * 先完成 shell 诊断流并释放临时服务，再执行只读 SIM/IMS/APN 快照，避免并发重入或重复执行回调。
+     */
+    suspend fun runDiagnosticSession(
+        timeoutMs: Long = 1_500L,
+        collectStreams: suspend (
+            streamCollector: suspend (
+                target: app.mystery0.ims.tensor.diagnostics.DiagnosticStreamTarget,
+                outputFile: File,
+            ) -> app.mystery0.ims.tensor.diagnostics.DiagnosticStreamOutcome,
+        ) -> Unit,
+        collectSnapshots: suspend () -> Unit,
+    ): app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus? {
+        if (!initialized) return app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_BACKEND_NOT_READY
+        val current = status.value
+        if (current.connection == ConnectionState.RECOVERY_REQUIRED) {
+            return app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_RECOVERY_REQUIRED
+        }
+        // 允许 BUSY 进入短超时等待，以便短暂读操作结束后正常采集，超时再报 SKIPPED_OPERATION_IN_FLIGHT。
+        if (!current.isReady && current.connection != ConnectionState.BUSY) {
+            return app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_BACKEND_NOT_READY
+        }
+        var skipReason: app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus? = null
+        val acquired = OperationCoordinator.tryExclusiveWithTimeout(timeoutMs) {
+            val locked = machine.status
+            if (locked.connection == ConnectionState.RECOVERY_REQUIRED || machine.activeOperationId != null) {
+                skipReason = if (locked.connection == ConnectionState.RECOVERY_REQUIRED) {
+                    app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_RECOVERY_REQUIRED
+                } else {
+                    app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_OPERATION_IN_FLIGHT
+                }
+                return@tryExclusiveWithTimeout
+            }
+            if (!locked.isReady) {
+                skipReason = app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_BACKEND_NOT_READY
+                return@tryExclusiveWithTimeout
+            }
+            when (locked.mode) {
+                BackendMode.EMBEDDED -> {
+                    val server = EmbeddedConnection.current()
+                    if (server == null) {
+                        skipReason = app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_BACKEND_NOT_READY
+                        return@tryExclusiveWithTimeout
+                    }
+                    collectStreams { target, outputFile ->
+                        app.mystery0.ims.tensor.diagnostics.DiagnosticsExporter.collectStreamToFile(
+                            binder = server.asBinder(),
+                            target = target,
+                            outputFile = outputFile,
+                            invoke = { callback -> server.collectDiagnostic(target.id, callback) },
+                        )
+                    }
+                    collectSnapshots()
+                }
+                BackendMode.OFFICIAL -> {
+                    var streamFailure: String? = null
+                    try {
+                        app.mystery0.ims.tensor.diagnostics.OfficialDiagnosticClient.withService(context) { service ->
+                            collectStreams { target, outputFile ->
+                                app.mystery0.ims.tensor.diagnostics.DiagnosticsExporter.collectStreamToFile(
+                                    binder = service.asBinder(),
+                                    target = target,
+                                    outputFile = outputFile,
+                                    invoke = { callback -> service.collectDiagnostic(target.id, callback) },
+                                )
+                            }
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Throwable) {
+                        Log.w(TAG, "External diagnostic UserService failed", failure)
+                        streamFailure = failure.message ?: failure.javaClass.simpleName
+                    }
+                    if (streamFailure != null) {
+                        collectStreams { _, _ ->
+                            app.mystery0.ims.tensor.diagnostics.DiagnosticStreamOutcome(
+                                status = app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.FAILED,
+                                detail = streamFailure,
+                            )
+                        }
+                    }
+                    // 此时 UserService 已解绑释放，再通过既有只读 Instrumentation 采集 SIM/IMS/APN 快照。
+                    collectSnapshots()
+                }
+                BackendMode.UNSET -> {
+                    skipReason = app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_BACKEND_NOT_READY
+                }
+            }
+        }
+        if (acquired == null) {
+            return app.mystery0.ims.tensor.diagnostics.DiagnosticItemStatus.SKIPPED_OPERATION_IN_FLIGHT
+        }
+        return skipReason
+    }
+
     private fun publish() {
         val recovering = machine.status.connection == ConnectionState.RECOVERY_REQUIRED
         val taskActive = recoveryInFlight || machine.activeOperationId != null

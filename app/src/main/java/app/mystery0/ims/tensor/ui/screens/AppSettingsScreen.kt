@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -25,23 +24,23 @@ import androidx.compose.ui.unit.dp
 import app.mystery0.ims.tensor.AppTheme
 import app.mystery0.ims.tensor.BuildConfig
 import app.mystery0.ims.tensor.R
+import app.mystery0.ims.tensor.ui.components.GroupedSettingsItem
+import app.mystery0.ims.tensor.ui.components.ScrollEndSpacer
+import app.mystery0.ims.tensor.ui.components.SettingsSection
 import app.mystery0.ims.tensor.ui.components.pageContentInsets
 import app.mystery0.ims.tensor.ui.components.pageContentPadding
-import app.mystery0.ims.tensor.ui.components.ScrollEndSpacer
-import app.mystery0.ims.tensor.ui.components.GroupedSettingsItem
-import app.mystery0.ims.tensor.ui.components.SettingsSection
 import java.util.Locale
 
 @Composable
 fun AppSettingsScreen(
     theme: AppTheme,
-    autoCapture: Boolean,
+    backendReady: Boolean,
+    exportingDiagnostics: Boolean,
     languageTag: String,
     supportedLanguageTags: List<String>,
     onSelectTheme: (AppTheme) -> Unit,
-    onAutoCaptureChange: (Boolean) -> Unit,
+    onExportDiagnostics: () -> Unit,
     onSelectLanguage: (String) -> Unit,
-    onOpenLogcat: () -> Unit,
     onBack: () -> Unit,
 ) {
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -80,20 +79,21 @@ fun AppSettingsScreen(
                     icon = Icons.Rounded.Language, onClick = { dialog = "language" },
                 )
             }
-            SettingsSection(stringResource(R.string.settings_logs)) {
+            SettingsSection(stringResource(R.string.settings_diagnostics)) {
                 GroupedSettingsItem(
-                    title = stringResource(R.string.settings_auto_capture),
+                    title = stringResource(R.string.diagnostics_export_title),
+                    summary = stringResource(
+                        if (exportingDiagnostics) R.string.diagnostics_exporting else R.string.diagnostics_export_summary,
+                    ),
                     first = true,
-                    summary = stringResource(R.string.settings_auto_capture_summary),
-                    icon = Icons.Rounded.BugReport,
-                    modifier = Modifier.toggleable(value = autoCapture, role = Role.Switch, onValueChange = onAutoCaptureChange),
-                    trailing = { Switch(checked = autoCapture, onCheckedChange = null) },
-                )
-                GroupedSettingsItem(
-                    title = stringResource(R.string.application_logs),
                     last = true,
-                    summary = stringResource(R.string.application_logs_summary),
-                    icon = Icons.Rounded.Description, onClick = onOpenLogcat,
+                    icon = Icons.Rounded.BugReport,
+                    trailing = if (exportingDiagnostics) {
+                        { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else null,
+                    onClick = if (exportingDiagnostics) null else {
+                        { dialog = if (backendReady) "export_ready" else "export_not_ready" }
+                    },
                 )
             }
             SettingsSection(stringResource(R.string.settings_about)) {
@@ -132,10 +132,40 @@ fun AppSettingsScreen(
                 onDismiss = { dialog = null }, onConfirm = { dialog = null; onSelectLanguage(it) },
             )
         }
+        "export_ready" -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            icon = { Icon(Icons.Rounded.BugReport, contentDescription = null) },
+            title = { Text(stringResource(R.string.diagnostics_confirm_title)) },
+            text = { Text(stringResource(R.string.diagnostics_confirm_message)) },
+            confirmButton = {
+                TextButton(onClick = { dialog = null; onExportDiagnostics() }) {
+                    Text(stringResource(R.string.diagnostics_confirm_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialog = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+        "export_not_ready" -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            icon = { Icon(Icons.Rounded.WarningAmber, contentDescription = null) },
+            title = { Text(stringResource(R.string.diagnostics_backend_not_ready_title)) },
+            text = { Text(stringResource(R.string.diagnostics_backend_not_ready_message)) },
+            confirmButton = {
+                TextButton(onClick = { dialog = null; onExportDiagnostics() }) {
+                    Text(stringResource(R.string.diagnostics_export_anyway_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialog = null }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 }
-
-
 
 @Composable
 private fun themeLabel(theme: AppTheme): String = stringResource(when (theme) {
