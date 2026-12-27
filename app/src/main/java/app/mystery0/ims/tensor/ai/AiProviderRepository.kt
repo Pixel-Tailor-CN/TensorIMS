@@ -17,6 +17,11 @@ import javax.crypto.spec.GCMParameterSpec
 
 private const val ALIAS = "app.mystery0.ims.tensor.ai.credentials.v1"
 
+private val credentialJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
 @Serializable
 private class Credentials(
     val baseUrl: String,
@@ -24,6 +29,10 @@ private class Credentials(
     val model: String,
     val stream: Boolean,
     val confirmed: String?,
+    val lookupMode: String = AiLookupLimitMode.RECOMMENDED.name,
+    val maxRequests: Int = AiLookupLimits.DEFAULT_MAX_REQUESTS,
+    val maxTools: Int = AiLookupLimits.DEFAULT_MAX_TOOLS,
+    val maxOutputKiB: Int = AiLookupLimits.DEFAULT_MAX_OUTPUT_KIB,
 )
 
 internal interface CredentialStorage {
@@ -78,11 +87,15 @@ class AiProviderRepository internal constructor(
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, secret(false), GCMParameterSpec(128, bytes, 0, 12))
         cipher.updateAAD(aad)
-        return Json.decodeFromString<Credentials>(cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString())
+        return credentialJson.decodeFromString<Credentials>(cipher.doFinal(bytes, 12, bytes.size - 12).decodeToString())
     }
 
     private fun write(config: AiProviderConfig, consent: String?) {
-        val value = Credentials(config.baseUrl, config.apiKey, config.modelId, config.stream, consent)
+        val limits = config.lookupLimits
+        val value = Credentials(
+            config.baseUrl, config.apiKey, config.modelId, config.stream, consent,
+            limits.mode.name, limits.maxRequests, limits.maxTools, limits.maxOutputKiB,
+        )
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         try {
             cipher.init(Cipher.ENCRYPT_MODE, secret(true))
@@ -94,7 +107,7 @@ class AiProviderRepository internal constructor(
         }
         cipher.updateAAD(aad)
         check(cipher.iv.size == 12)
-        val bytes = cipher.iv + cipher.doFinal(Json.encodeToString(value).toByteArray())
+        val bytes = cipher.iv + cipher.doFinal(credentialJson.encodeToString(value).toByteArray())
         file.replace(bytes)
     }
 
@@ -109,7 +122,8 @@ class AiProviderRepository internal constructor(
     @Synchronized fun load(): AiProviderConfig? = read()?.let {
         val endpoint = AiEndpointValidator.validateAndNormalize(it.baseUrl)
         check(endpoint.baseUrl == it.baseUrl)
-        AiProviderConfig(endpoint, it.model, it.apiKey, it.stream)
+        val limits = AiLookupLimits(AiLookupLimitMode.valueOf(it.lookupMode), it.maxRequests, it.maxTools, it.maxOutputKiB)
+        AiProviderConfig(endpoint, it.model, it.apiKey, it.stream, lookupLimits = limits)
     }
 
     /** 保存、测试连接都用同一入口。null 表示沿用同地址密钥，空串表示显式清除。 */
@@ -119,6 +133,7 @@ class AiProviderRepository internal constructor(
         newKey: String? = null,
         stream: Boolean = true,
         cleartextConfirmed: Boolean = false,
+        lookupLimits: AiLookupLimits = AiLookupLimits.RECOMMENDED,
     ): AiProviderConfig {
         val endpoint = AiEndpointValidator.validateAndNormalize(rawBaseUrl)
         val saved = previous(newKey != null) { load() }
@@ -127,7 +142,7 @@ class AiProviderRepository internal constructor(
         require(old != null || newKey.isNullOrEmpty() || newKey != saved?.apiKey) { "Key belongs to another endpoint" }
         val key = newKey ?: old?.apiKey.orEmpty()
         require(!endpoint.requiresKeyWarning(key) || cleartextConfirmed || old?.apiKey == key)
-        return AiProviderConfig(endpoint, model.trim(), key, stream, explicitKey = newKey != null)
+        return AiProviderConfig(endpoint, model.trim(), key, stream, explicitKey = newKey != null, lookupLimits = lookupLimits)
     }
 
     @Synchronized internal fun save(config: AiProviderConfig) {

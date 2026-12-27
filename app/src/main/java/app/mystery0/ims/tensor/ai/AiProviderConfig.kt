@@ -10,6 +10,7 @@ class AiProviderConfig internal constructor(
     val stream: Boolean,
     // 仅表单明确提供新值（含空串）时允许重建损坏的凭据，不持久化此授权。
     internal val explicitKey: Boolean = false,
+    val lookupLimits: AiLookupLimits = AiLookupLimits.RECOMMENDED,
 ) {
     val baseUrl get() = endpoint.baseUrl
     val hasKey get() = apiKey.isNotEmpty()

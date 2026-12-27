@@ -3,6 +3,8 @@ package app.mystery0.ims.tensor.ai
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
+internal const val MAX_TOOL_CALLS_PER_REPLY = 16
+
 /** 仅由完整 JSON 或已见 DONE 的 SSE 解析器调用 finish。 */
 internal class ToolCallAssembler {
     private class Parts {
@@ -15,7 +17,7 @@ internal class ToolCallAssembler {
     private val parts = sortedMapOf<Int, Parts>()
 
     fun append(calls: List<CallFragment>, streaming: Boolean = true) {
-        require(calls.size <= 4)
+        require(calls.size <= MAX_TOOL_CALLS_PER_REPLY)
         for ((position, call) in calls.withIndex()) {
             require(call.type == null || call.type == "function")
             if (streaming && call.index == null) {
@@ -23,7 +25,7 @@ internal class ToolCallAssembler {
                 implicit = true
             }
             val index = call.index ?: position
-            require(index in 0..3 && (!implicit || index == 0))
+            require(index in 0 until MAX_TOOL_CALLS_PER_REPLY && (!implicit || index == 0))
             if (!streaming) require(index == position)
             val item = parts.getOrPut(index) { Parts() }
             item.id.append(call.id.orEmpty())

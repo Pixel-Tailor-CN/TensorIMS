@@ -24,6 +24,22 @@ class ChatCompletionClientTest {
     }
 
     @Test
+    fun rejectsOversizedRequestPayload() {
+        assertEquals(16 * 1024 * 1024, MAX_REQUEST_BYTES)
+        val bounded = ChatCompletionClient(transport, maxRequestBytes = 1024)
+        var attempted = false
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                bounded.streamChat(provider, listOf(ChatMessage("user", "x".repeat(1025))), null, true,
+                    beforeRequest = { attempted = true }) {}
+            }
+        }
+        assertFalse(attempted)
+        assertTrue(transport.requests.isEmpty())
+        assertEquals(0, transport.gets)
+    }
+
+    @Test
     fun streamsContentAndIgnoresUsageFrames() {
         val chunks = mutableListOf<String>()
         transport.respond = { Frame(delta("A") + "data: {\"choices\":[]}\n\n" + delta("B") + done, sse = true) }

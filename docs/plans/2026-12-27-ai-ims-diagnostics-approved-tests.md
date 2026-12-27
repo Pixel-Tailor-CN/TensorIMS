@@ -1,6 +1,6 @@
 # 架构师单元测试审批决议单
 
-> **门禁生效声明**：本决议单由「架构师」在审查第一阶段核心生产代码与全部待审测试规格后正式签发。**仅本决议单第三节表格列出的 18 个测试类与 155 个测试方法（含既有 2 个测试类扩展 + 新增测试类）获准写入 `app/src/test/`**。被驳回的 `A03` 与 `D66` 及任何未列入本决议单的测试用例、或违反下述架构可测性约束的写法一律禁止写入仓库；全量终审阶段将逐方法核对。
+> **门禁生效声明**：本决议单由「架构师」在审查第一阶段核心生产代码与全部待审测试规格后正式签发。**仅本决议单第三节表格列出的 19 个测试类与 159 个测试方法（含既有 2 个测试类扩展 + 新增测试类）获准写入 `app/src/test/`**。被驳回的 `A03` 与 `D66` 及任何未列入本决议单的测试用例、或违反下述架构可测性约束的写法一律禁止写入仓库；全量终审阶段将逐方法核对。
 
 ---
 
@@ -67,10 +67,19 @@
 ### 4. 真机验证后的增量审批
 
 - `A08/A09` 覆盖赋值、XML、getprop 脱敏与裸键名保留。`B27` 核对 SIM 列表读取成功和失败时的清单，排除 APN 摘要源。`D20` 核对证据数量、来源枚举与行号下限。
-- `D40/D41/D43` 的模型请求、工具执行及累计输出上限分别为 12 次、16 次和 96 KiB。均须核对总结请求移除工具且界面标记触顶。
 - `M01–M05` 依次覆盖 GFM 对齐与行内文本、缺列和越界行及标题与空引用边界、围栏隔离、含标题与引用的逐字符流式追加以及 8 列和 50 行的安全边界。
 
-## 三、获准写入仓库的完整测试类与方法表（总计 18 个测试类、155 项）
+### 5. 单轮检索上限增量审批
+
+- `B13/B20/D38` 覆盖三种模式加密往返、独立生成的旧版 v1 密文回落、指纹与确认保留、快照与协议历史延续。
+- `C12/D42` 核对单回复 16 个调用全部组装与配对、索引 16 或 17 个调用被拒且无部分执行。
+- `D40/D41/D43` 分别核对推荐值 50 次请求、80 步工具、512 KiB 输出及自定义 4 次、5 步、32 KiB。核对末次总结移除工具和触顶标记，同批越界调用仍按 ID 返回 LIMIT。
+- `D45` 首次执行，连续六次命中缓存，第八次请求总结。
+- `L01/L02` 覆盖预设、边界、非法数字、溢出与预设篡改。使用纯 Kotlin 校验，与设置弹窗共用。
+- `L03` 无限制模式在 55 次请求内完成 100 步调用，含连续八次同参概览和超过 512 KiB 的日志结果，保留工具且无触顶。
+- `L04` 锁定 16 MiB 请求保护，用 1024 字节阈值核对超大请求在计数回调和传输之前被拒绝。
+
+## 三、获准写入仓库的完整测试类与方法表（总计 19 个测试类、159 项）
 
 | 序号 | 测试类路径（`app/src/test/java/app/mystery0/ims/tensor/...`） | 获批方法清单 | 数量 |
 | :--- | :--- | :--- | :--- |
@@ -85,10 +94,11 @@
 | 9 | `ai/DiagnosticSnapshotStoreTest.kt`（新增） | `publishesOnlyCompleteManifest` (`B27`*), `retainsExactlyTwoGenerations` (`B28`*), `failedCaptureKeepsCurrentGeneration` (`B29`*), `cleansOrphansOnColdStart` (`B30`*), `expiresAtTwentyFourHours` (`B31`*), `manualClearInvalidatesBothSnapshots` (`B32`*) | 6 |
 | 10 | `ai/SseEventParserTest.kt`（新增） | `parsesLfCrLfAndCrEvents` (`C01`), `joinsMultilineDataAndIgnoresComments` (`C02`*), `stopsAtDone` (`C03`), `rejectsEofWithoutDone` (`C04`), `rejectsUndispatchedFinalEvent` (`C05`), `enforcesLineEventAndTotalLimits` (`C06`*) | 6 |
 | 11 | `ai/ToolCallAssemblerTest.kt`（新增） | `assemblesInterleavedCallsByIndex` (`C07`), `acceptsMissingIndexForSingleTool` (`C08`), `rejectsAmbiguousMissingIndex` (`C09`), `normalizesEmptyArguments` (`C10`), `rejectsBrokenOrNonObjectArguments` (`C11`), `rejectsDuplicateIdsAndSparseIndexes` (`C12`*), `rejectsOversizedFragments` (`C13`) | 7 |
-| 12 | `ai/ChatCompletionClientTest.kt`（新增） | `streamsContentAndIgnoresUsageFrames` (`C14`), `acceptsJsonWhenStreamIgnored` (`C15`), `fallsBackOnceForExplicitUnsupportedStream` (`C16`), `doesNotRetryUnknownFailures` (`C17`), `doesNotRetryAfterPartialContent` (`C18`), `neverExecutesTruncatedToolCall` (`C19`*), `fetchesDistinctModelIds` (`C22`), `cancellationStopsPendingExchange` (`C23`), `rejectsRedirectWithoutSecondRequest` (`C24`*), `doesNotFallbackAgainAfterToolExecution` (`C25`) | 10 |
+| 12 | `ai/ChatCompletionClientTest.kt`（新增） | `streamsContentAndIgnoresUsageFrames` (`C14`), `acceptsJsonWhenStreamIgnored` (`C15`), `fallsBackOnceForExplicitUnsupportedStream` (`C16`), `doesNotRetryUnknownFailures` (`C17`), `doesNotRetryAfterPartialContent` (`C18`), `neverExecutesTruncatedToolCall` (`C19`*), `fetchesDistinctModelIds` (`C22`), `cancellationStopsPendingExchange` (`C23`), `rejectsRedirectWithoutSecondRequest` (`C24`*), `doesNotFallbackAgainAfterToolExecution` (`C25`), `rejectsOversizedRequestPayload` (`L04`*) | 11 |
 | 13 | `ai/AiDraftPolicyTest.kt`（新增） | `acceptsExactlyElevenAllowedFeatures` (`D01`*), `rejectsAllEightForbiddenFeatures` (`D02`*), `rejectsMixedAllowedAndForbiddenGroup` (`D03`), `rejectsEmptyOrOversizedChanges` (`D04`), `rejectsUnsupportedFeature` (`D05`), `rejectsFalseForResetRequired` (`D06`), `validatesIntegerDomains` (`D07`), `rejectsCoercedJsonTypes` (`D08`), `preservesSaOnlyWhenEnablingNr` (`D09`), `preservesNsaOnlyWhenEnablingNr` (`D10`), `doesNotInventUnknownNrMode` (`D11`), `rejectsDisablingNrWithMode` (`D12`), `rejectsModeOnlyWhenNrDisabled` (`D13`), `countsAutomaticallyAddedModeAgainstLimit` (`D14`), `rejectsAllSimOrMissingIdentity` (`D15`), `enforcesLockedTargetSim` (`D16`), `requiresCurrentEvidence` (`D17`*), `acceptsRealConfigAndLogEvidence` (`D18`), `rejectsUnknownNavigationHint` (`D19`) | 19 |
 | 14 | `ai/DiagnosticToolRegistryTest.kt`（新增） | `exposesExactlyFiveLocalTools` (`D20`), `rejectsUnknownToolAndExtraFields` (`D21`), `rejectsPathTraversalSources` (`D22`), `matchesKeywordsWithAllAndAny` (`D23`), `usesLiteralKeywordsWithoutRegex` (`D24`), `limitsKeywordAndContextCounts` (`D25`), `defaultsToTailAndCaseInsensitiveSearch` (`D26`), `paginatesWithoutRepeatingBoundaryLine` (`D27`*), `limitsSerializedSearchResultToEightKiB` (`D28`*), `clipsContextAtFileBoundaries` (`D29`), `inspectNeverLeaksStringOverrides` (`D30`), `comparesUsingIdentityInsteadOfSlot` (`D31`), `rejectsComparisonAfterSimReplacement` (`D32`), `comparesNrAsUnorderedSet` (`D33`), `marksUnavailableValuesWithoutFalseDefaults` (`D34`), `allowsOnlyOneSuggestionPerTurn` (`D35`) | 16 |
-| 15 | `ai/AiSessionManagerTest.kt`（及可选拆分 `ai/TurnBudgetTest.kt`） | `preservesReasoningContentAcrossToolRound` (`C20`*), `pairsEveryToolReplyWithCallId` (`C21`*), `doesNotConnectBeforeConfigurationAndConsent` (`D36`*), `resetsHistoryWhenProviderChanges` (`D37`*), `keepsSessionOnStreamToggle` (`D38`*), `pinsSnapshotDuringToolLoop` (`D39`*), `limitsModelRequestsToTwelve` (`D40`*), `limitsToolsToSixteen` (`D41`*), `rejectsFiveCallsInSingleReply` (`D42`*), `limitsTotalToolOutputToNinetySixKiB` (`D43`*), `deduplicatesEquivalentArguments` (`D44`*), `stopsRepeatedToolLoop` (`D45`*), `clearsSessionAndCancelsInFlightRequest` (`D46`*), `keepsIncompleteAnswerOutOfProtocolHistory` (`D47`*) | 14 |
+| 15 | `ai/AiSessionManagerTest.kt` | `preservesReasoningContentAcrossToolRound` (`C20`*), `pairsEveryToolReplyWithCallId` (`C21`*), `doesNotConnectBeforeConfigurationAndConsent` (`D36`*), `resetsHistoryWhenProviderChanges` (`D37`*), `keepsSessionOnStreamToggle` (`D38`*), `pinsSnapshotDuringToolLoop` (`D39`*), `enforcesConfiguredRequestLimit` (`D40`*), `enforcesConfiguredToolLimit` (`D41`*), `rejectsSeventeenCallsInSingleReply` (`D42`*), `enforcesConfiguredOutputByteLimit` (`D43`*), `deduplicatesEquivalentArguments` (`D44`*), `stopsRepeatedToolLoop` (`D45`*), `clearsSessionAndCancelsInFlightRequest` (`D46`*), `keepsIncompleteAnswerOutOfProtocolHistory` (`D47`*), `unlimitedModeAllowsExtendedToolRounds` (`L03`*) | 15 |
 | 16 | `model/PendingDraftImportTest.kt`（新增） | `loadsOnlyAfterMatchingFreshRead` (`D48`), `rejectsAllSimSelection` (`D49`), `rejectsDifferentSubscription` (`D50`), `rejectsReusedSubIdWithDifferentIdentity` (`D51`), `rejectsBackendEpochChange` (`D52`), `rejectsReadFailure` (`D53`), `reportsAlreadyMatchedWithoutEdits` (`D54`), `rejectsPartialBaselineDrift` (`D55`), `ignoresUnrelatedFeatureChanges` (`D56`), `checksLinkedNrBaseline` (`D57`), `rejectsLostSupportOrRecoveryChange` (`D58`), `rejectsExistingUnsavedEdits` (`D59`) | 12 |
 | 17 | `model/DraftImportCoordinatorTest.kt`（新增） | `requiresConfirmationBeforeDiscardingEdits` (`D60`*), `queuesConfirmedImportDuringLoading` (`D61`*), `consumesImportExactlyOnce` (`D62`*), `cancelsPendingImportOnSelectionChange` (`D63`*), `clearsPendingImportAfterReadException` (`D64`*), `invalidatesPendingImportAfterSessionClear` (`D65`*) | 6 |
 | 18 | `ui/components/AiMarkdownParserTest.kt`（新增） | `parsesGfmTableAlignmentAndInlineCells` (`M01`), `padsShortRowsAndPreservesNonTableLines` (`M02`), `keepsPipeLinesInsideCodeFencesLiteral` (`M03`), `handlesStreamingPartialTableWithoutDataLoss` (`M04`), `fallsBackToPlainTextWhenTableExceedsSafetyBounds` (`M05`) | 5 |
+| 19 | `ai/AiLookupLimitsTest.kt`（新增） | `recommendedDefaultsMatchHighWatermark` (`L01`), `validatesCustomBoundsAndRejectsOverflow` (`L02`) | 2 |

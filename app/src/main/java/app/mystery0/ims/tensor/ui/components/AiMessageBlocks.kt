@@ -247,9 +247,15 @@ internal fun ToolTraceGroup(turn: DiagnosisTurn, running: Boolean, open: (Eviden
                 .semantics { stateDescription = description }.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (running) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.AutoMirrored.Rounded.ManageSearch, null)
-                Text(if (running) stringResource(R.string.ai_lookup, turn.traces.size + 1)
-                    else stringResource(R.string.ai_diag_trace_summary, turn.traces.size), Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.weight(1f)) {
+                    Text(if (running) stringResource(R.string.ai_lookup, turn.traces.size + 1)
+                        else stringResource(R.string.ai_diag_trace_summary, turn.traces.size),
+                        style = MaterialTheme.typography.labelLarge)
+                    if (turn.unlimited && running) {
+                        Text(stringResource(R.string.ai_lookup_running_unlimited),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
                 Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
             }
             if (expanded) turn.traces.forEach { trace ->

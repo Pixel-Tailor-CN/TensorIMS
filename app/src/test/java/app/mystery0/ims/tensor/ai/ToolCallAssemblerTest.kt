@@ -53,10 +53,16 @@ class ToolCallAssemblerTest {
 
     @Test
     fun rejectsDuplicateIdsAndSparseIndexes() {
-        for (index in listOf(-1, 1, 4)) reject(CallFragment(index, "id", function = FunctionFragment("x", "{}")))
+        for (index in listOf(-1, 1, 16)) reject(CallFragment(index, "id", function = FunctionFragment("x", "{}")))
         reject(CallFragment(0, " ", function = FunctionFragment("x", "{}")))
         reject(CallFragment(0, "id", function = FunctionFragment(" ", "{}")))
         reject(CallFragment(0, "id", "code_interpreter", FunctionFragment("x", "{}")))
+        val fragments = List(17) { CallFragment(it, "id$it", function = FunctionFragment("x", "{}")) }
+        assertThrows(IllegalArgumentException::class.java) { ToolCallAssembler().append(fragments) }
+        assertThrows(IllegalArgumentException::class.java) { ToolCallAssembler().append(fragments.takeLast(1)) }
+        val valid = ToolCallAssembler()
+        valid.append(fragments.take(16))
+        assertEquals(List(16) { ToolCall("id$it", FunctionCall("x", "{}")) }, valid.finish())
         add(0)
         add(1)
         assertThrows(IllegalArgumentException::class.java) { assembler.finish() }

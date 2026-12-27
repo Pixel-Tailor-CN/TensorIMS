@@ -14,10 +14,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.mystery0.ims.tensor.R
 import app.mystery0.ims.tensor.ai.*
@@ -53,7 +53,12 @@ fun AiDiagnosisScreen(
     val compare = stringResource(R.string.ai_diag_compare_changes)
     val focus = sims.find { it.subId == state.lockedSubId }
     val capture = { if (backend.isReady) vm.capture() else local = true }
-    LifecycleStartEffect(vm) { onStopOrDispose { vm.stop() } }
+    val view = LocalView.current
+    val keepAwake = state.generating || state.capturing
+    DisposableEffect(view, keepAwake) {
+        if (keepAwake) view.keepScreenOn = true
+        onDispose { if (keepAwake) view.keepScreenOn = false }
+    }
 
     fun dispatch(text: String, confirm: Boolean) {
         val config = provider ?: return

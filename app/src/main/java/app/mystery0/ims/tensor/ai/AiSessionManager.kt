@@ -24,6 +24,7 @@ data class DiagnosisTurn(
     val traces: List<ToolTrace> = emptyList(),
     val suggestion: DraftSuggestion? = null,
     val incomplete: Boolean = true,
+    val unlimited: Boolean = false,
 )
 
 data class DiagnosisState(
@@ -123,7 +124,7 @@ class AiSessionManager internal constructor(
     }
 
     suspend fun saveProvider(config: AiProviderConfig?) {
-        stop()
+        // 页面检查后若恰好开始新任务，等待会话锁，避免保存或清除配置误停生成。
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 val store = storage.await()
@@ -214,17 +215,17 @@ class AiSessionManager internal constructor(
         val offset = messages.size
         messages += ChatMessage("user", filtered)
         val turns = state.value.turns
-        var turn = DiagnosisTurn(filtered, snapshot.id)
+        var turn = DiagnosisTurn(filtered, snapshot.id, unlimited = provider.lookupLimits.isUnlimited)
         mutable.value = mutable.value.copy(generating = true)
         fun publish() {
             mutable.value = mutable.value.copy(turns = turns + turn)
         }
         publish()
         val job = currentCoroutineContext().job
-        val budget = TurnBudget()
+        val budget = TurnBudget(provider.lookupLimits)
         var streamEnabled = provider.stream
         var summarized = false
-        withTimeout(180_000) {
+        provider.lookupLimits.withLookupTimeout {
             while (true) {
                 ensureActive()
                 val final = budget.summarize
@@ -271,7 +272,7 @@ class AiSessionManager internal constructor(
             fun historyLength() = history.sumOf { batch ->
                 batch.sumOf { (it.content?.length ?: 0) + (it.reasoningContent?.length ?: 0) }
             }
-            while (history.size > 1 && (history.size > 8 || historyLength() > 512 * 1024)) {
+            while (history.size > 8 || historyLength() > 1024 * 1024) {
                 history.removeAt(0)
             }
             turn = turn.copy(incomplete = false, suggestion = registry.suggestion, limited = summarized)
@@ -280,25 +281,23 @@ class AiSessionManager internal constructor(
     }
 }
 
-internal class TurnBudget {
+internal class TurnBudget(private val limits: AiLookupLimits = AiLookupLimits.RECOMMENDED) {
     private companion object {
-        const val MAX_REQUESTS = 12
-        const val MAX_TOOLS = 16
-        const val MAX_BYTES = 96 * 1024
-        const val LIMIT_RESERVE = 20
-        const val MAX_REPEATS = 2
+        const val LIMIT_RESERVE = MAX_TOOL_CALLS_PER_REPLY * "LIMIT".length
+        const val MAX_REPEATS = 6
     }
 
     private val repeats = mutableMapOf<String, Int>()
     private var tools = 0
-    private var bytes = 0
+    private var bytes = 0L
     private var exhausted = false
     var requests = 0
         private set
-    val summarize get() = exhausted || requests >= MAX_REQUESTS - 1 || tools >= MAX_TOOLS || bytes >= MAX_BYTES
+    val summarize get() = !limits.isUnlimited && (exhausted || requests >= limits.maxRequests - 1 ||
+        tools >= limits.maxTools || bytes >= limits.maxOutputBytes)
 
     fun request() {
-        check(requests < MAX_REQUESTS)
+        if (!limits.isUnlimited) check(requests < limits.maxRequests)
         requests++
     }
 
@@ -307,10 +306,10 @@ internal class TurnBudget {
         repeats[tool.key] = count + 1
         // 为同一回复其余调用预留错误回包，保证每个 id 都能闭合且不超总字节数。
         val value = when {
-            exhausted || tools >= MAX_TOOLS -> "LIMIT"
+            !limits.isUnlimited && (exhausted || tools >= limits.maxTools) -> "LIMIT"
             else -> {
                 tools++
-                if (count >= MAX_REPEATS) exhausted = true
+                if (!limits.isUnlimited && count >= MAX_REPEATS) exhausted = true
                 if (count > 0) "CACHED: see previous result" else try {
                     tool.execute()
                 } catch (cancelled: CancellationException) {
@@ -321,11 +320,14 @@ internal class TurnBudget {
                 }
             }
         }
-        val result = if (value.toByteArray().size + bytes > MAX_BYTES - LIMIT_RESERVE) {
+        if (limits.isUnlimited) return value
+        val size = value.toByteArray().size.toLong()
+        if (size + bytes > limits.maxOutputBytes - LIMIT_RESERVE) {
             exhausted = true
-            "LIMIT"
-        } else value
-        bytes += result.toByteArray().size
-        return result
+            bytes += "LIMIT".length
+            return "LIMIT"
+        }
+        bytes += size
+        return value
     }
 }

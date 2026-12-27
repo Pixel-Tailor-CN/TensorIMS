@@ -50,8 +50,12 @@ class AiDiagnosisViewModel(application: android.app.Application) : AndroidViewMo
         storeFailure.value = false
     }
 
-    suspend fun prepare(url: String, model: String, key: String?, stream: Boolean, confirmed: Boolean) =
-        withContext(Dispatchers.IO) { session.providers.prepare(url, model, key, stream, confirmed) }
+    suspend fun prepare(
+        url: String, model: String, key: String?, stream: Boolean, confirmed: Boolean,
+        lookupLimits: AiLookupLimits = AiLookupLimits.RECOMMENDED,
+    ) = withContext(Dispatchers.IO) {
+        session.providers.prepare(url, model, key, stream, confirmed, lookupLimits)
+    }
 
     suspend fun save(value: AiProviderConfig?) {
         val previous = config.value
@@ -122,6 +126,11 @@ class AiDiagnosisViewModel(application: android.app.Application) : AndroidViewMo
                 throw e
             }
         }
+    }
+
+    override fun onCleared() {
+        session.stop()
+        super.onCleared()
     }
 
     fun stop() {

@@ -4,7 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
 import java.io.InputStream
@@ -87,7 +89,16 @@ internal class UrlTransport(private val checkPermission: (AiEndpoint) -> Unit) :
     }
 }
 
-internal class ChatCompletionClient(private val transport: LlmTransport) {
+internal const val MAX_REQUEST_BYTES = 16 * 1024 * 1024
+
+// 单次对话请求与整轮检索共用超时策略，无限制时仍传播调用方取消。
+internal suspend fun <T> AiLookupLimits.withLookupTimeout(block: suspend CoroutineScope.() -> T): T =
+    if (isUnlimited) coroutineScope(block) else withTimeout(600_000, block)
+
+internal class ChatCompletionClient(
+    private val transport: LlmTransport,
+    private val maxRequestBytes: Int = MAX_REQUEST_BYTES,
+) {
     private class UnsupportedStream : IOException()
 
     private fun readBody(input: InputStream): String {
@@ -111,9 +122,10 @@ internal class ChatCompletionClient(private val transport: LlmTransport) {
         streamEnabled: Boolean = provider.stream,
         beforeRequest: () -> Unit,
         onText: (String) -> Unit,
-    ): ChatMessage = withTimeout(180_000) {
+    ): ChatMessage = provider.lookupLimits.withLookupTimeout {
         suspend fun send(stream: Boolean): ChatMessage {
             val body = wire.encodeToString(ChatRequest(provider.modelId, messages, stream, tools)).toByteArray()
+            require(body.size <= maxRequestBytes) { "Request payload too large" }
             beforeRequest()
             return transport.exchange(provider, body) { status, type, input ->
                 if (status !in 200..299) {

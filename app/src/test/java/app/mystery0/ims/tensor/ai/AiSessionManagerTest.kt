@@ -27,10 +27,19 @@ class AiSessionManagerTest {
         send()
         assertEquals(2, transport.requests.size)
     }
+    private fun resetRound(limits: AiLookupLimits) {
+        runBlocking {
+            manager.clear()
+            manager.saveProvider(manager.providers.prepare(base, "model", lookupLimits = limits))
+            manager.capture()
+        }
+        transport.requests.clear()
+    }
+    private fun bodies() = replies().map { it["content"]!!.jsonPrimitive.content }
     private fun loop(batch: Int, large: Boolean = false) {
         transport.respond = { index ->
             if ("tools" !in transport.requests.last()) Frame() else toolFrame(List(batch) { i ->
-                val n = index * batch + i
+                val n = (index - 1) * batch + i + 1
                 val word = if (large) "large$n!" else "missing$n"
                 SEARCH to """{"source":"radio_logcat","keywords":["$word"]}"""
             })
@@ -117,6 +126,15 @@ class AiSessionManagerTest {
             manager.send("next")
             assertTrue("previous" in messages().toString())
             assertEquals(JsonPrimitive(false), transport.requests.last()["stream"])
+            val current = manager.state.value
+            manager.saveProvider(manager.providers.prepare(base, "model", stream = false, lookupLimits = AiLookupLimits.UNLIMITED))
+            assertEquals(current.sessionId, manager.state.value.sessionId)
+            assertEquals(current.snapshot, manager.state.value.snapshot)
+            assertEquals(current.turns, manager.state.value.turns)
+            manager.send("latest")
+            assertEquals(listOf("previous", "next", "latest"), messages().filter {
+                it["role"] == JsonPrimitive("user")
+            }.map { it["content"]!!.jsonPrimitive.content })
         }
     }
 
@@ -152,37 +170,97 @@ class AiSessionManagerTest {
     }
 
     @Test
-    fun limitsModelRequestsToTwelve() {
+    fun enforcesConfiguredRequestLimit() {
         loop(1)
-        assertEquals(12, transport.requests.size)
-        assertEquals(11, replies().size)
+        assertEquals(50, transport.requests.size)
+        assertEquals(49, replies().size)
+        assertTrue(manager.state.value.turns.single().limited)
+
+        resetRound(AiLookupLimits.custom(4, 80, 512))
+        loop(1)
+        assertEquals(4, transport.requests.size)
+        assertEquals(3, replies().size)
         assertTrue(manager.state.value.turns.single().limited)
     }
 
     @Test
-    fun limitsToolsToSixteen() {
-        loop(4)
-        assertEquals(16, replies().size)
-        assertEquals(5, transport.requests.size)
+    fun enforcesConfiguredToolLimit() {
+        loop(16)
+        assertEquals(80, replies().size)
+        assertFalse("LIMIT" in bodies())
+        assertEquals(6, transport.requests.size)
+        assertTrue(manager.state.value.turns.single().limited)
+
+        resetRound(AiLookupLimits.custom(50, 5, 512))
+        loop(2)
+        assertEquals(4, transport.requests.size)
+        val results = bodies()
+        assertEquals(6, results.size)
+        assertEquals(listOf(5), results.indices.filter { results[it] == "LIMIT" })
         assertTrue(manager.state.value.turns.single().limited)
     }
 
     @Test
-    fun rejectsFiveCallsInSingleReply() {
-        transport.respond = { toolFrame(List(5) { OVERVIEW to "{}" }) }
+    fun rejectsSeventeenCallsInSingleReply() {
+        val calls = List(17) { SEARCH to """{"source":"radio_logcat","keywords":["missing$it"]}""" }
+        round(*calls.take(16).toTypedArray())
+        val turn = manager.state.value.turns.single()
+        assertEquals(16, turn.traces.size)
+        assertEquals(List(16) { "id$it" }, replies().map { it["tool_call_id"]!!.jsonPrimitive.content })
+        assertTrue(bodies().all { "matches" in it })
+        assertFalse(turn.incomplete)
+
+        resetRound(AiLookupLimits.RECOMMENDED)
+        transport.respond = { toolFrame(calls) }
         assertThrows(IllegalArgumentException::class.java) { send() }
         assertTrue(manager.state.value.turns.single().traces.isEmpty())
         assertEquals(1, transport.requests.size)
     }
 
     @Test
-    fun limitsTotalToolOutputToNinetySixKiB() {
-        loop(2, large = true)
-        val bodies = replies().map { it["content"]!!.jsonPrimitive.content }
-        assertTrue(bodies.sumOf { it.toByteArray().size } in 80000..98304)
-        assertTrue("LIMIT" in bodies)
-        assertTrue(bodies.size < 16)
+    fun enforcesConfiguredOutputByteLimit() {
+        loop(4, large = true)
+        val recommended = bodies()
+        assertTrue(recommended.sumOf { it.toByteArray().size } in 450_000..(512 * 1024))
+        assertTrue("LIMIT" in recommended)
+        assertTrue(recommended.size < 80)
         assertTrue(manager.state.value.turns.single().limited)
+
+        resetRound(AiLookupLimits.custom(50, 80, 32))
+        loop(2, large = true)
+        val custom = bodies()
+        assertTrue(custom.sumOf { it.toByteArray().size } <= 32 * 1024)
+        assertTrue("LIMIT" in custom)
+        assertTrue(manager.state.value.turns.single().limited)
+    }
+
+    @Test
+    fun unlimitedModeAllowsExtendedToolRounds() {
+        resetRound(AiLookupLimits.UNLIMITED)
+        transport.respond = { index ->
+            when {
+                index <= 8 -> toolFrame(listOf(OVERVIEW to "{}"))
+                index < 55 -> toolFrame(List(2) { i ->
+                    val n = (index - 9) * 2 + i + 1
+                    SEARCH to """{"source":"radio_logcat","keywords":["large$n!"]}"""
+                })
+                else -> Frame()
+            }
+        }
+        send()
+        assertEquals(55, transport.requests.size)
+        assertTrue(transport.requests.all { "tools" in it })
+        val results = bodies()
+        assertEquals(100, results.size)
+        assertTrue(manager.state.value.snapshot!!.snapshotId in results.first())
+        assertEquals(List(7) { "CACHED: see previous result" }, results.subList(1, 8))
+        assertTrue(results.drop(8).sumOf { it.toByteArray().size } > 512 * 1024)
+        assertFalse("LIMIT" in results)
+        val turn = manager.state.value.turns.single()
+        assertEquals("ok", turn.answer)
+        assertFalse(turn.incomplete)
+        assertFalse(turn.limited)
+        assertTrue(turn.unlimited)
     }
 
     @Test
@@ -195,11 +273,14 @@ class AiSessionManagerTest {
 
     @Test
     fun stopsRepeatedToolLoop() {
-        transport.respond = { if (it < 4) toolFrame(listOf(OVERVIEW to "{}")) else Frame() }
+        transport.respond = { if (it < 8) toolFrame(listOf(OVERVIEW to "{}")) else Frame() }
         send()
-        assertEquals(4, transport.requests.size)
+        assertEquals(8, transport.requests.size)
         assertFalse("tools" in transport.requests.last())
-        assertEquals(2, replies().count { "CACHED" in it.toString() })
+        val results = bodies()
+        assertTrue(manager.state.value.snapshot!!.snapshotId in results.first())
+        assertEquals(List(6) { "CACHED: see previous result" }, results.drop(1))
+        assertTrue(manager.state.value.turns.single().limited)
     }
 
     @Test
@@ -239,7 +320,7 @@ internal fun sessionFixture(root: File, transport: ScriptTransport, configured: 
     val repo = AiProviderRepository(DiskCredentials(root.resolve("credentials")), "app.mystery0.ims.tensor") { key }
     val manager = AiSessionManager(repo, ChatCompletionClient(transport), { 1000L }) {
         snapshotStore(root.resolve("snapshots")) { dir ->
-            dir.resolve("radio_logcat.txt").writeText("IMS\n" + (1..24).joinToString("") { "large$it!" + "x".repeat(7400) + "\n" })
+            dir.resolve("radio_logcat.txt").writeText("IMS\n" + (1..92).joinToString("") { "large$it!" + "x".repeat(7400) + "\n" })
             sampleCapture()
         }
     }

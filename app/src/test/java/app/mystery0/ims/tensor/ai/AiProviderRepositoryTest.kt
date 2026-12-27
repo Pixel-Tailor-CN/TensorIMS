@@ -2,6 +2,7 @@ package app.mystery0.ims.tensor.ai
 
 import org.junit.Assert.*
 import org.junit.Test
+import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.AEADBadTagException
 
@@ -31,6 +32,19 @@ class AiProviderRepositoryTest {
         assertEquals(url, config.baseUrl)
         assertEquals("model", config.modelId)
         assertEquals(token, config.apiKey)
+        assertEquals(AiLookupLimits.RECOMMENDED, config.lookupLimits)
+        for (limits in listOf(AiLookupLimits.custom(120, 300, 2048), AiLookupLimits.UNLIMITED)) {
+            repo.save(repo.prepare(url, "model", lookupLimits = limits))
+            assertEquals(limits, repository().load()!!.lookupLimits)
+        }
+
+        // 用旧版明文结构独立生成 v1 密文，避免新序列化器自动补齐字段。
+        val legacy = """{"baseUrl":"$url","apiKey":"$token","model":"model","stream":true,"confirmed":null}"""
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        cipher.updateAAD("app.mystery0.ims.tensor.ai.credentials.v1:app.mystery0.ims.tensor".toByteArray())
+        file.writeBytes(cipher.iv + cipher.doFinal(legacy.toByteArray()))
+        assertEquals(AiLookupLimits.RECOMMENDED, repository().load()!!.lookupLimits)
     }
 
     @Test
@@ -90,6 +104,12 @@ class AiProviderRepositoryTest {
         repo.save(after)
         assertEquals(before.providerSessionFingerprint, after.providerSessionFingerprint)
         assertTrue(repo.isConfirmed(after))
+        for (limits in listOf(AiLookupLimits.custom(100, 200, 1024), AiLookupLimits.UNLIMITED)) {
+            repo.save(repo.prepare(url, "model", stream = false, lookupLimits = limits))
+            val updated = repo.load()!!
+            assertEquals(before.providerSessionFingerprint, updated.providerSessionFingerprint)
+            assertTrue(repo.isConfirmed(updated))
+        }
     }
 
     @Test
