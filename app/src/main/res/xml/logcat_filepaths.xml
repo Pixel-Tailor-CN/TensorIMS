@@ -1,4 +1,4 @@
 <paths>
-    <external-cache-path name="logs" path="." />
-    <cache-path name="internal_logs" path="." />
+    <external-cache-path name="logs" path="diagnostics_exports/" />
+    <cache-path name="internal_logs" path="diagnostics_exports/" />
 </paths>

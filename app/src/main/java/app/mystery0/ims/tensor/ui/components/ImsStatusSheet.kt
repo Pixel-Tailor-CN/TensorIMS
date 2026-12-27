@@ -8,6 +8,8 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,6 +34,7 @@ fun ImsStatusSheet(
     selectedSim: SimSelection?,
     ready: Boolean,
     busy: Boolean,
+    onOpenAiDiagnosticsForSim: (Int) -> Unit,
     onLoad: suspend (Int) -> ImsCapabilityStatus?,
     onRestart: (SimSelection, (Boolean) -> Unit) -> Unit,
     onOpenBackend: () -> Unit,
@@ -62,7 +65,10 @@ fun ImsStatusSheet(
             target?.let { Text(it.showTitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             // 更换卡或失去后端时销毁旧读取、确认和结果，不能把旧卡响应显示到新卡。
             key(target?.subId, ready) {
-                ImsStatusContent(target, ready, busy, onLoad, onRestart, onOpenBackend)
+                ImsStatusContent(target, ready, busy, { id ->
+                    onDismiss()
+                    onOpenAiDiagnosticsForSim(id)
+                }, onLoad, onRestart, onOpenBackend)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -74,6 +80,7 @@ private fun ImsStatusContent(
     target: SimSelection?,
     ready: Boolean,
     busy: Boolean,
+    onOpenAiDiagnosticsForSim: (Int) -> Unit,
     onLoad: suspend (Int) -> ImsCapabilityStatus?,
     onRestart: (SimSelection, (Boolean) -> Unit) -> Unit,
     onOpenBackend: () -> Unit,
@@ -124,16 +131,29 @@ private fun ImsStatusContent(
                 }
                 StatusRow(
                     label = "IMS",
-                    value = stringResource(if (value.isRegistered) R.string.ims_status_registered else R.string.ims_status_not_registered),
-                    tone = if (value.isRegistered) StatusTone.POSITIVE else StatusTone.NEUTRAL,
+                    value = stringResource(when {
+                        value.isRegistered -> R.string.ims_status_registered
+                        value.isRegistering -> R.string.ai_registering
+                        else -> R.string.ims_status_not_registered
+                    }),
+                    tone = when {
+                        value.isRegistered -> StatusTone.POSITIVE
+                        value.isRegistering -> StatusTone.INFO
+                        else -> StatusTone.NEUTRAL
+                    },
                 )
+                if (!value.isRegistered && !value.isRegistering) value.unregisteredReasonCode?.let { code ->
+                    Text(stringResource(R.string.ai_reason, code), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 val (regTechLabel, regTechTone) = when (value.registrationTech) {
                     ImsRegistrationTech.LTE -> stringResource(R.string.ims_reg_tech_lte) to StatusTone.INFO
                     ImsRegistrationTech.NR -> stringResource(R.string.ims_reg_tech_nr) to StatusTone.INFO
                     ImsRegistrationTech.IWLAN -> stringResource(R.string.ims_reg_tech_iwlan) to StatusTone.INFO
                     ImsRegistrationTech.CROSS_SIM -> stringResource(R.string.ims_reg_tech_cross_sim) to StatusTone.INFO
                     ImsRegistrationTech.THREE_G -> stringResource(R.string.ims_reg_tech_3g) to StatusTone.INFO
-                    ImsRegistrationTech.NONE -> stringResource(R.string.ims_status_not_registered) to StatusTone.NEUTRAL
+                    ImsRegistrationTech.NONE -> if (value.isRegistering) stringResource(R.string.ai_registering) to StatusTone.INFO
+                        else stringResource(R.string.ims_status_not_registered) to StatusTone.NEUTRAL
                     ImsRegistrationTech.UNKNOWN -> stringResource(R.string.ims_reg_tech_unknown) to StatusTone.NEUTRAL
                 }
                 StatusRow(stringResource(R.string.ims_reg_tech), regTechLabel, regTechTone)
@@ -183,7 +203,14 @@ private fun ImsStatusContent(
         }
         if (ready && target != null) {
             val canAct = !busy && !loading && !restarting
+            val observed = status?.takeIf { target.subId >= 0 }
+            val abnormal = observed != null && !observed.isRegistered && !observed.isRegistering
+            val diagnose = { onOpenAiDiagnosticsForSim(target.subId) }
+            if (abnormal) FilledTonalButton(onClick = diagnose, modifier = Modifier.fillMaxWidth()) {
+                DiagnoseLabel()
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (observed != null && !abnormal) TextButton(onClick = diagnose) { DiagnoseLabel() }
                 TextButton(onClick = { refresh++ }, enabled = canAct) { Text(stringResource(R.string.refresh)) }
                 OutlinedButton(onClick = { confirmRestart = true }, enabled = canAct) {
                     Text(stringResource(if (restarting) R.string.nav_restarting else R.string.restart_ims))
@@ -212,6 +239,13 @@ private fun ImsStatusContent(
 }
 
 private enum class StatusTone { POSITIVE, INFO, WARNING, NEUTRAL }
+
+@Composable
+private fun DiagnoseLabel() {
+    Icon(Icons.Rounded.AutoAwesome, null)
+    Spacer(Modifier.width(8.dp))
+    Text(stringResource(R.string.ai_diag_diagnose_this_sim))
+}
 
 @Composable
 private fun ApnModifiedWarningCard(

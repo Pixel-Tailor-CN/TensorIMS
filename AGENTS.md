@@ -73,6 +73,10 @@ TensorIMS 是一个面向 Google Pixel Tensor 设备的 Android 应用，用于�
 - `AutoRestoreNotifier.kt`：自动应用一轮结束后汇总结果，先显示文本 Toast，未确认显示时使用通知兜底。
 - `ConfigurationOperations.kt`：复用 `OperationCoordinator` 串行协调手动/自动业务与历史提交，和模式切换共享安全边界。
 
+- `app.mystery0.ims.tensor.ai`：可选 OpenAI 兼容诊断。供应商无默认端点，密钥由 AndroidKeyStore 加密并绑定规范化地址。公网仅允许 HTTPS，明文仅限回环和规范化 RFC1918 IPv4，所有连接均经 `AiEndpointValidator` 验证，禁用重定向。地址、模型或密钥变化时清空会话，首次出站须确认隐私提示。
+- `DiagnosticCaptureEngine`：与 ZIP 导出共享门禁，接收端先按行脱敏再写入私有目录。无线日志发送端最多 24 MiB，保留最新 4 MiB 完整行。AI 两代快照不在 FileProvider 共享目录中。
+- `AiSessionManager`：Application 级进程内会话。五个工具只访问冻结快照，禁止执行特权操作。证据绑定原代际，协议历史与界面消息分离。建议仅允许 `AiDraftPolicy` 白名单内的单卡通信项，经 `DraftImportCoordinator` 和实时身份、后端代际及基线核对一次性载入，必须由用户手动应用。
+
 ## 后端开发约束
 
 - 外置模式面向独立安装的 Shizuku 及兼容其 API 的 fork；界面使用“外置 Shizuku”，内部保留 `BackendMode.OFFICIAL` 和既有偏好值以兼容升级。
@@ -157,6 +161,8 @@ TensorIMS 是一个面向 Google Pixel Tensor 设备的 Android 应用，用于�
 - 系统网络页面承载联网检测地址（Captive Portal）与移动数据 IPv6（按单卡切换默认上网 APN 双栈协议及恢复原协议）。
 - 高级工具页面仅承载持久化 VoLTE 的状态、启用与恢复。运营商配置重置位于 IMS 配置页，保留单卡门禁、目标与影响确认；成功后丢弃对应草稿并重新读取，失败保留草稿并使旧快照失效。
 - 新增功能前先判断作用域是 SIM CarrierConfig、设备级系统设置还是即时工具，不要因为实现方便就把所有入口堆回首页。
+
+- AI IMS 诊断从应用设置的诊断分组或 IMS 状态面板进入。关注对象独立于首页选卡。供应商设置使用独立二级页面，保存与测试均须校验局域网明文密钥风险。聊天页底栏合并导航栏与 IME 边距。模型文本不得生成可执行链接或操作按钮，建议及导航使用客户端原生组件。跨页载入前确认未应用草稿冲突。
 
 ## 代码风格
 

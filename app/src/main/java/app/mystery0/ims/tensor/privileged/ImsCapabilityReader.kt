@@ -33,6 +33,9 @@ class ImsCapabilityReader : SessionInstrumentation() {
         const val BUNDLE_VT = "vt"
         const val BUNDLE_NR_NSA = "nr_nsa"
         const val BUNDLE_NR_SA = "nr_sa"
+        const val REGISTERING = "registering"
+        const val REASON_CODE = "reason_code"
+        const val EXTRA_CODE = "extra_code"
         const val BUNDLE_APN_STATE = "apn_state"
         const val BUNDLE_MODIFIED_APN_COUNT = "modified_apn_count"
         const val BUNDLE_MODIFIED_APN_NAMES = "modified_apn_names"
@@ -117,7 +120,11 @@ class ImsCapabilityReader : SessionInstrumentation() {
                 isAvailableMethod.invoke(mmTelManager, capability, tech) as Boolean
 
             // 直接向系统注册一次性回调读取真实注册制式，不通过能力状态反推。
-            val regTech = queryRegistrationTech(mmTelManager)
+            val observation = queryRegistrationTech(mmTelManager)
+            val regTech = observation.tech
+            result.putBoolean(REGISTERING, observation.registering)
+            observation.reason?.let { result.putInt(REASON_CODE, it) }
+            observation.extra?.let { result.putInt(EXTRA_CODE, it) }
             result.putInt(BUNDLE_REG_TECH, regTech.wireCode)
 
             val volte = isAvailable(CAPABILITY_TYPE_VOICE, REGISTRATION_TECH_LTE)
@@ -169,7 +176,7 @@ class ImsCapabilityReader : SessionInstrumentation() {
                 TAG,
                 "IMS capability snapshot: subId=$subId, registered=$imsRegistered, regTech=$regTech, " +
                     "volte=$volte, vonr=$vonr, vowifi=$vowifi, vt=$vt, nrNsa=$nrNsa, nrSa=$nrSa, " +
-                    "apnState=${apnCheck.state}(count=${apnCheck.count}, names=${apnCheck.names})",
+                    "apnState=${apnCheck.state}(count=${apnCheck.count})",
             )
         }
         if (failure != null) {
@@ -293,13 +300,20 @@ class ImsCapabilityReader : SessionInstrumentation() {
         ApnCheckResult(ApnModificationState.UNKNOWN)
     }
 
+    private data class Registration(
+        val tech: ImsRegistrationTech = ImsRegistrationTech.UNKNOWN,
+        val registering: Boolean = false,
+        val reason: Int? = null,
+        val extra: Int? = null,
+    )
+
     /**
      * 通过公开的 RegistrationCallback 读取系统当前真实注册制式；
      * getRegistrationTechnology() 为 @SystemApi（API 31+），读取失败或超时降级为 UNKNOWN。
      */
     @SuppressLint("MissingPermission")
-    private fun queryRegistrationTech(mmTelManager: ImsMmTelManager): ImsRegistrationTech {
-        val observed = AtomicReference(ImsRegistrationTech.UNKNOWN)
+    private fun queryRegistrationTech(mmTelManager: ImsMmTelManager): Registration {
+        val observed = AtomicReference<Registration?>()
         val latch = CountDownLatch(1)
         val callback = object : RegistrationManager.RegistrationCallback() {
             override fun onRegistered(attributes: ImsRegistrationAttributes) {
@@ -309,27 +323,27 @@ class ImsCapabilityReader : SessionInstrumentation() {
                     Log.w(TAG, "Failed to read getRegistrationTechnology", e)
                     Int.MIN_VALUE
                 }
-                observed.set(mapRawRegTech(rawTech))
+                observed.compareAndSet(null, Registration(mapRawRegTech(rawTech)))
                 latch.countDown()
             }
 
             override fun onRegistering(attributes: ImsRegistrationAttributes) {
-                observed.compareAndSet(ImsRegistrationTech.UNKNOWN, ImsRegistrationTech.NONE)
+                observed.compareAndSet(null, Registration(ImsRegistrationTech.NONE, registering = true))
                 latch.countDown()
             }
 
             override fun onUnregistered(info: ImsReasonInfo) {
-                observed.set(ImsRegistrationTech.NONE)
+                observed.compareAndSet(null, Registration(ImsRegistrationTech.NONE, reason = info.code, extra = info.extraCode))
                 latch.countDown()
             }
         }
         return try {
             mmTelManager.registerImsRegistrationCallback({ it.run() }, callback)
             latch.await(REG_CALLBACK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            observed.get()
+            observed.get() ?: Registration()
         } catch (e: Throwable) {
             Log.w(TAG, "Failed to query IMS registration tech", e)
-            ImsRegistrationTech.UNKNOWN
+            Registration()
         } finally {
             runCatching { mmTelManager.unregisterImsRegistrationCallback(callback) }
         }

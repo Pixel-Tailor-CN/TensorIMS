@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
@@ -161,6 +162,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.kotlinx.serialization.json)
     compileOnly(project(":stub"))
     implementation(libs.shizuku.provider)
     implementation(libs.shizuku.api)

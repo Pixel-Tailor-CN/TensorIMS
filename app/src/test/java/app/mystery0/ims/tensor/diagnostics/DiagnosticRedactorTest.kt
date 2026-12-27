@@ -112,4 +112,88 @@ class DiagnosticRedactorTest {
         assertTrue(output.toString().contains("[TRUNCATED]"))
         assertTrue(output.toString().toByteArray().size <= 540)
     }
+
+    private fun strict(value: String) = DiagnosticRedactor.redactLine(value, true).text
+
+    @Test
+    fun strictModeFullyMasksIccid() {
+        val text = strict("iccid=89860012345678901234")
+        assertTrue(text.contains("<REDACTED_ICCID>"))
+        assertFalse(text.contains("898600"))
+    }
+
+    @Test
+    fun strictModeMasksStandaloneCardNumbers() {
+        assertEquals("<REDACTED_ICCID> <REDACTED_ICCID>", strict("8986001234567890123 89860012345678901234"))
+    }
+
+    @Test
+    fun masksSubscriberAndDomesticNumbers() {
+        val result = strict("imsi=460001234567890 number=13800138000 13912345678 tel:13712345678")
+        assertTrue("46000***" in result)
+        assertFalse(Regex("""\d{7}""").containsMatchIn(result))
+    }
+
+    @Test
+    fun removesSipDigestCredentials() {
+        for (header in listOf("Authorization", "Proxy-Authorization")) {
+            val raw = """$header: Digest username="460001234567890@ims.example.org",nonce="secret",response="answer",uri="sip:test""""
+            val local = DiagnosticRedactor.redactLine(raw).text
+            assertTrue("@ims.example.org" in local)
+            val ai = strict(raw)
+            for (word in listOf("username", "nonce", "response", "uri", "secret", "answer", "sip:test", "ims.example.org", "46000")) {
+                assertFalse(word in ai)
+            }
+        }
+    }
+
+    @Test
+    fun masksApiCredentials() {
+        for (key in listOf("Bearer ", "sk-", "api_key=", "api-key: ")) {
+            val masked = DiagnosticRedactor.redactLine(key + "abcdefgh12345678", true)
+            assertTrue(masked.replacements > 0)
+            assertFalse("abcdefgh12345678" in masked.text)
+        }
+    }
+
+    @Test
+    fun masksWifiIdentifiers() {
+        for (token in listOf("SSID=My Home", "BSSID=12:34:56:78:90:ab", "12-34-56-78-90-ab", "12:34:56:78:90:ab")) {
+            assertEquals("<REDACTED_NETWORK>", strict(token))
+        }
+    }
+
+    @Test
+    fun strictModeMasksPrivateMetadata() {
+        for (key in listOf("identity", "identityDigest", "mCarrierName", "displayName", "apn", "mApnName", "username", "nonce")) {
+            val masked = strict("$key=private123 mcc=460, mnc=00")
+            assertFalse("private123" in masked)
+            assertTrue(masked.endsWith(" mcc=460, mnc=00"))
+        }
+        val digest = strict("""Digest username="a b", nonce="n1", response="proof", uri="sip:private"; status=503""")
+        for (secret in listOf("a b", "n1", "proof", "sip:private")) assertFalse(secret in digest)
+        assertTrue(digest.endsWith("; status=503"))
+        for (field in listOf("identityDigest=", "carrier_name_string=", "ims.ims_user_agent_string=", "persistent_volte_", "apn_ipv6_")) {
+            assertFalse("private123" in strict(field + "private123"))
+        }
+    }
+
+    @Test
+    fun preservesDiagnosticFacts() {
+        val version = "gsm.version.baseband=1.0.0.0"
+        assertEquals(version, strict(version))
+        assertEquals("baseband: 2.3.4.5 ip=<REDACTED_IP> addr=<REDACTED_IP>",
+            strict("baseband: 2.3.4.5 ip=1.0.0.0 addr=10.23.45.67"))
+        assertEquals("sip:<REDACTED_USER>@<REDACTED_IP>:5060", strict("sip:alice@192.168.1.7:5060"))
+        assertEquals("baseband=modem addr=<REDACTED_IP>", strict("baseband=modem addr=8.8.8.8"))
+        assertEquals("baseband=<REDACTED_IP>:5060", strict("baseband=10.0.0.1:5060"))
+        for (fact in listOf("RILJ: response=GENERIC_FAILURE", "SipSession: response=503", "uri=ims status=403")) {
+            assertEquals(fact, strict(fact))
+        }
+        val info = strict("SubscriptionInfo:{ id=1, displayName=MySim, carrierName=China Mobile, mcc=460, mnc=00, carrierId=1435 }")
+        assertFalse("MySim" in info || "China" in info || "Mobile" in info)
+        assertTrue(info.endsWith(", mcc=460, mnc=00, carrierId=1435 }"))
+        val line = "12:13:14.555 SIP/2.0 403 503 mcc=460 mnc=00 carrier_nr_availabilities_int_array=[1, 2]"
+        for (mode in listOf(false, true)) assertEquals(line, DiagnosticRedactor.redactLine(line, mode).text)
+    }
 }

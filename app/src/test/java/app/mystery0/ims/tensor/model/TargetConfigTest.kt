@@ -614,4 +614,26 @@ class TargetConfigTest {
         val failedWrongIdentity = failedWithFreshBaseline.copy(identity = "id-2")
         assertEquals(listOf(original), mergedApplySnapshots(listOf(original), listOf(failedWrongIdentity)))
     }
+
+    @Test
+    fun hidesCustomStringsInMismatchDescriptions() {
+        for (key in listOf(TargetConfigMapper.NAME, TargetConfigMapper.USER_AGENT)) {
+            val text = TargetConfigMapper.describeMismatches(mapOf(key to "privateOld"), mapOf(key to "privateNew"), mapOf(key to "privateWant"))
+            assertTrue(key in text)
+            assertTrue("length=10" in text)
+            assertFalse("private" in text)
+        }
+    }
+
+    @Test
+    fun preservesNumericMismatchDiagnostics() {
+        val nr = TargetConfigMapper.NR_KEY
+        val text = TargetConfigMapper.describeMismatches(mapOf("a" to false),
+            mapOf("a" to false, "b" to 1, nr to intArrayOf(2, 1), "5g_icon_configuration_string" to "old"),
+            mapOf("a" to true, "b" to 2, nr to intArrayOf(1, 2), "5g_icon_configuration_string" to "new"))
+        assertTrue("expected=true(Boolean)" in text)
+        assertTrue("expected=2(Integer)" in text)
+        assertTrue("expected=\"new\"(String)" in text)
+        assertFalse(nr in text)
+    }
 }

@@ -9,6 +9,7 @@ import android.os.UserManager
 import app.mystery0.ims.tensor.privilege.PrivilegeRuntime
 
 class Application : Application() {
+    val aiSessionManager by lazy { app.mystery0.ims.tensor.ai.AiSessionManager(this) }
     val settings by lazy { AppSettingsRepository(this) }
     private val restoreDelegate = lazy { AutoRestoreController(this) }
     val autoRestore by restoreDelegate

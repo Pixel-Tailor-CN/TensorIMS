@@ -234,6 +234,9 @@ class ShizukuProvider : ShizukuProvider() {
                 return null
             }
             return ImsCapabilityStatus(
+                isRegistering = result.getBoolean(ImsCapabilityReader.REGISTERING),
+                unregisteredReasonCode = ImsCapabilityReader.REASON_CODE.takeIf(result::containsKey)?.let { result.getInt(it) },
+                unregisteredExtraCode = ImsCapabilityReader.EXTRA_CODE.takeIf(result::containsKey)?.let { result.getInt(it) },
                 isRegistered = result.getBoolean(ImsCapabilityReader.BUNDLE_IMS_REGISTERED),
                 registrationTech = ImsRegistrationTech.fromWireCode(
                     result.getInt(ImsCapabilityReader.BUNDLE_REG_TECH, ImsRegistrationTech.UNKNOWN.wireCode),

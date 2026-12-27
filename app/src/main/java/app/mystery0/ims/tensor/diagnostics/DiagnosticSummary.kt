@@ -16,6 +16,8 @@ data class DiagnosticItemRecord(
     val bytes: Int = 0,
     val replacements: Int = 0,
     val detail: String? = null,
+    val lines: Int = 0,
+    val truncated: Boolean = false,
 )
 
 object DiagnosticSummary {

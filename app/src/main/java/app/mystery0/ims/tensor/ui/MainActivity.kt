@@ -1,6 +1,17 @@
 package app.mystery0.ims.tensor.ui
 
 import androidx.activity.viewModels
+import android.widget.Toast
+import androidx.compose.runtime.remember
+import androidx.compose.ui.res.stringResource
+import app.mystery0.ims.tensor.R
+import app.mystery0.ims.tensor.ai.DraftSuggestion
+import app.mystery0.ims.tensor.ai.NavigationHint
+import app.mystery0.ims.tensor.model.DraftImportStatus
+import app.mystery0.ims.tensor.ui.components.AiConfirmation
+import app.mystery0.ims.tensor.ui.screens.AiDiagnosisScreen
+import app.mystery0.ims.tensor.ui.screens.AiProviderSettingsScreen
+import app.mystery0.ims.tensor.viewmodel.AiDiagnosisViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +45,7 @@ import app.mystery0.ims.tensor.viewmodel.ImsConfigViewModel
 import app.mystery0.ims.tensor.viewmodel.SystemNetworkViewModel
 
 class MainActivity : BaseActivity() {
+    private val aiDiagnosisViewModel: AiDiagnosisViewModel by viewModels()
     private val appSettingsViewModel: AppSettingsViewModel by viewModels()
     private val viewModel: MainViewModel by viewModels()
     private val imsConfigViewModel: ImsConfigViewModel by viewModels()
@@ -81,6 +93,25 @@ class MainActivity : BaseActivity() {
             )
         }
 
+        val importStatus by imsConfigViewModel.draftImportStatus.collectAsStateWithLifecycle()
+        LaunchedEffect(importStatus) {
+            val message = when (importStatus) {
+                DraftImportStatus.IDLE, DraftImportStatus.PENDING -> return@LaunchedEffect
+                DraftImportStatus.LOADED -> R.string.ai_loaded
+                DraftImportStatus.ALREADY_MATCHED -> R.string.ai_matched
+                DraftImportStatus.BASELINE_CHANGED -> R.string.ai_drift
+                DraftImportStatus.WRONG_SIM -> R.string.ai_wrong_card
+                DraftImportStatus.BACKEND_CHANGED -> R.string.ai_epoch_changed
+                DraftImportStatus.READ_FAILED -> R.string.ai_read_failed
+                DraftImportStatus.UNSUPPORTED -> R.string.ai_unsupported
+                DraftImportStatus.BUSY -> R.string.ai_wait
+                DraftImportStatus.CONFLICT -> R.string.ai_diag_draft_conflict_title
+                DraftImportStatus.EXPIRED -> R.string.ai_import_expired
+            }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+            imsConfigViewModel.acknowledgeImport()
+        }
+
         val navController = rememberNavController()
         fun navigate(route: String) {
             navController.navigate(route) {
@@ -119,6 +150,10 @@ class MainActivity : BaseActivity() {
                     onOpenAdvancedTools = { navigate(TensorImsRoutes.ADVANCED_TOOLS) },
                     onOpenAppSettings = { navigate(TensorImsRoutes.APP_SETTINGS) },
                     onAutoRestoreEnabledChange = viewModel::setAutoRestoreEnabled,
+                    onOpenAiDiagnosticsForSim = { id ->
+                        aiDiagnosisViewModel.focusSim(id)
+                        navigate(TensorImsRoutes.AI_DIAGNOSTICS)
+                    },
                     onLoadImsStatus = viewModel::loadRealSystemConfig,
                     onRestartIms = { sim, complete ->
                         viewModel.onResetIms(sim, backendStatus.epoch, complete)
@@ -127,6 +162,8 @@ class MainActivity : BaseActivity() {
             }
 
             composable(TensorImsRoutes.APP_SETTINGS) {
+                val provider by aiDiagnosisViewModel.provider.collectAsStateWithLifecycle()
+                val capturing by aiDiagnosisViewModel.session.captureBusy.collectAsStateWithLifecycle()
                 val languageTag by appSettingsViewModel.languageTag.collectAsStateWithLifecycle()
                 val theme by appSettingsViewModel.theme.collectAsStateWithLifecycle()
                 val exportingDiagnostics by appSettingsViewModel.exportingDiagnostics.collectAsStateWithLifecycle()
@@ -138,6 +175,12 @@ class MainActivity : BaseActivity() {
                     theme = theme,
                     backendReady = backendStatus.isReady,
                     exportingDiagnostics = exportingDiagnostics,
+                    captureBusy = capturing,
+                    aiModel = provider?.modelId,
+                    onOpenAiDiagnostics = {
+                        aiDiagnosisViewModel.focusSim(null)
+                        navigate(TensorImsRoutes.AI_DIAGNOSTICS)
+                    },
                     onSelectTheme = appSettingsViewModel::selectTheme,
                     onExportDiagnostics = appSettingsViewModel::exportDiagnostics,
                     languageTag = languageTag,
@@ -145,6 +188,70 @@ class MainActivity : BaseActivity() {
                     onSelectLanguage = appSettingsViewModel::selectLanguage,
                     onBack = onBack,
                 )
+            }
+
+            composable(TensorImsRoutes.AI_PROVIDER_SETTINGS) {
+                AiProviderSettingsScreen(aiDiagnosisViewModel, onBack)
+            }
+
+            composable(TensorImsRoutes.AI_DIAGNOSTICS) {
+                val editor by imsConfigViewModel.state.collectAsStateWithLifecycle()
+                val consumed by aiDiagnosisViewModel.consumed.collectAsStateWithLifecycle()
+                var conflict by remember { mutableStateOf<Pair<DraftSuggestion, NavigationHint>?>(null) }
+                fun handoff(suggestion: DraftSuggestion, hint: NavigationHint, confirmed: Boolean) {
+                    val request = suggestion.pending
+                    val session = aiDiagnosisViewModel.session
+                    if (session.state.value.busy || !session.isCurrent(request) ||
+                        !backendStatus.isReady || backendStatus.epoch != request.backendEpoch ||
+                        allSimList.none { it.subId == request.subId }) {
+                        Toast.makeText(this@MainActivity, R.string.ai_import_expired, Toast.LENGTH_LONG).show()
+                        return
+                    }
+                    if (hint == NavigationHint.OPEN_APN_IPV6) {
+                        navigate(TensorImsRoutes.APN_IPV6)
+                        return
+                    }
+                    if (hint == NavigationHint.OPEN_PERSISTENT_VOLTE) {
+                        if (!imsConfigViewModel.hasDraftConflict()) selectedSubId = request.subId
+                        navigate(TensorImsRoutes.ADVANCED_TOOLS)
+                        return
+                    }
+                    if (imsConfigViewModel.state.value.applying) {
+                        Toast.makeText(this@MainActivity, R.string.ai_wait, Toast.LENGTH_LONG).show()
+                        return
+                    }
+                    if (imsConfigViewModel.hasDraftConflict() && !confirmed) {
+                        conflict = suggestion to hint
+                        return
+                    }
+                    if (hint == NavigationHint.NONE) {
+                        // 入队成功后才提交选卡，防止失效请求改变首页。
+                        if (imsConfigViewModel.enqueueDraftImport(request, confirmed) != DraftImportStatus.PENDING) return
+                        aiDiagnosisViewModel.markClaimed(request.requestId)
+                    } else if (confirmed) {
+                        imsConfigViewModel.discardForNavigation()
+                    }
+                    selectedSubId = request.subId
+                    navigate(TensorImsRoutes.IMS_CONFIG)
+                }
+                AiDiagnosisScreen(aiDiagnosisViewModel, backendStatus, allSimList, consumed, onBack,
+                    { navigate(TensorImsRoutes.AI_PROVIDER_SETTINGS) }, { navigate(TensorImsRoutes.BACKEND_SETTINGS) },
+                    { suggestion, hint -> handoff(suggestion, hint, false) })
+                conflict?.let { (suggestion, hint) ->
+                    val old = allSimList.find { it.subId == editor.subId }?.showTitle ?: stringResource(R.string.ai_wrong_card)
+                    val message = if (hint == NavigationHint.OPEN_IMS_CONFIG_FOR_RESET) {
+                        stringResource(R.string.ai_reset_conflict_body, old, editor.edits.size, suggestion.targetLabel)
+                    } else {
+                        stringResource(R.string.ai_conflict_body, old, editor.edits.size, suggestion.targetLabel,
+                            suggestion.pending.targets.size)
+                    }
+                    AiConfirmation(R.string.ai_diag_draft_conflict_title, message,
+                        if (hint == NavigationHint.NONE) R.string.ai_replace else R.string.ai_discard_open,
+                        { conflict = null }) {
+                        conflict = null
+                        handoff(suggestion, hint, true)
+                    }
+                }
             }
 
             composable(TensorImsRoutes.BACKEND_SETTINGS) {

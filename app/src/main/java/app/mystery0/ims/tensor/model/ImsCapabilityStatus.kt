@@ -73,6 +73,9 @@ data class ImsCapabilityStatus(
     val apnState: ApnModificationState = ApnModificationState.UNKNOWN,
     val modifiedApnCount: Int = 0,
     val modifiedApnNames: List<String> = emptyList(),
+    val isRegistering: Boolean = false,
+    val unregisteredReasonCode: Int? = null,
+    val unregisteredExtraCode: Int? = null,
 ) {
     val voLteDisplayState: VoLteDisplayState
         get() = when {

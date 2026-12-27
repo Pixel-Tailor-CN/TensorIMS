@@ -118,10 +118,7 @@ object TargetConfigMapper {
     fun formatValue(value: Any?): String = when (value) {
         null -> "missing"
         is IntArray -> "${value.contentToString()}(IntArray)"
-        is String -> {
-            val truncated = if (value.length > 80) value.take(80) + "...(len=${value.length})" else value
-            "\"$truncated\"(String)"
-        }
+        is String -> "String(length=${value.length})"
         else -> "$value(${value.javaClass.simpleName})"
     }
 
@@ -130,7 +127,10 @@ object TargetConfigMapper {
         after: Map<String, Any>,
         expected: Map<String, Any>,
     ): String = mismatches(after, expected).joinToString("; ") { diff ->
-        "${diff.key}[before=${formatValue(before[diff.key])}, after=${formatValue(diff.actual)}, expected=${formatValue(diff.expected)}]"
+        // 仅固定格式的 5G 图标参数可打印字符串，自定义名称和 UA 只报告长度。
+        fun describe(value: Any?) = if (diff.key == FiveGPlusConfig.KEY_5G_ICON_CONFIGURATION && value is String)
+            "\"${value.take(80)}\"(String)" else formatValue(value)
+        "${diff.key}[before=${describe(before[diff.key])}, after=${describe(diff.actual)}, expected=${describe(diff.expected)}]"
     }
 
     /**

@@ -52,9 +52,12 @@ object DiagnosticRedactor {
         """\b(EmbeddedServerMain|ComputerBootstrapMain)\b.*""",
     )
 
-    // 非回环/非全零 IPv4 地址；前后边界排除版本号（如 4.0.5.r258）与构建号。
+    // 四段版本号与 IPv4 外形相同，只在明确的基带字段中保留纯数字版本。
+    private const val BASEBAND_VERSION = """[0-9]{1,3}(?:\.[0-9]{1,3}){3}"""
+    internal val numericBaseband = Regex(BASEBAND_VERSION)
     private val ipv4Regex = Regex(
-        """(?<![0-9A-Za-z._-])((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})(?![0-9A-Za-z.])""",
+        """(?i)(?<![\w.-])(?:gsm\.version\.)?baseband\s*[:=]\s*$BASEBAND_VERSION(?=$|[\s,;}\]])|""" +
+            """(?<![0-9A-Za-z._-])((?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3})(?![0-9A-Za-z.])""",
     )
 
     // 标准与压缩形式 IPv6 地址（至少 3 个冒号或含双冒号且带十六进制段，不误伤 HH:mm:ss 时间戳）。
@@ -80,9 +83,82 @@ object DiagnosticRedactor {
     private val ignorableValues = setOf("null", "none", "unknown", "unavailable", "<redacted>", "***")
     private val safeIps = setOf("127.0.0.1", "0.0.0.0", "::1", "::")
 
-    fun redactLine(line: String): Result {
+    private val bareDomain = Regex("""(?i)@ims\.[a-z0-9.-]+""")
+    private val credentials = Regex(
+        """(?i)\b(?:proxy-)?authorization["']?\s*[:=].*|\b(?:bearer\s+|api[_-]?key["']?\s*[:=]\s*).+|\bsk-[a-z0-9_-]{16,}""",
+    )
+    private val networkId = Regex(
+        """(?i)\b(?:m?b?ssid)["']?\s*[:=].*|(?<![\da-f])(?:[\da-f]{2}[:-]){5}[\da-f]{2}(?![\da-f])""",
+    )
+    private val subscription = Regex("""(?i)\bm?sub(?:scription)?id["']?\s*[:=]\s*["']?-?\d+""")
+    // 仅对没有稳定字段边界的自定义字符串、路径和整段 APN 记录隐藏余下内容。
+    private val privateTail = Regex(
+        """(?i)(?:carrier_name_string|ims_user_agent|user-agent\s*[:=]|apnsetting|modified apns|build[ .]fingerprint|persistent_volte_|privilege_operations|apn_ipv6_).*""",
+    )
+    private const val FIELD_VALUE = """(?:"(?:\\.|[^"\\]++)*+"|'(?:\\.|[^'\\]++)*+'|["']?[^\s,;}\]"']++)"""
+    private val privateFields = Regex(
+        """(?i)(\b(?:identity(?:digest)?|m?apn|username|nonce)["']?\s*[:=]\s*)$FIELD_VALUE""",
+    )
+    // 未加引号的名称可能包含空格（如 China Mobile），遇到下一个键值对即停止。
+    private val privateNames = Regex(
+        """(?i)(\bm?(?:carrier|display|apn)name["']?\s*[:=]\s*)(?:[^\s,;}\]"']++(?:[ \t]++(?![\w.-]+\s*[:=])[^\s,;}\]"':=]++)*+|$FIELD_VALUE)""",
+    )
+    private val digestStart = Regex("""(?i)\bdigest\s+""")
+    private val digestParameter = Regex("""(?i)(username|realm|nonce|uri|response|algorithm|cnonce|opaque|qop|nc|auts)(\s*=\s*)$FIELD_VALUE""")
+    private val digestSeparator = Regex("""(?:\s*,\s*|\s+)""")
+
+    /** 只识别连续的 Digest 参数，普通 RIL 和 SIP 响应码不属于鉴权数据。 */
+    private fun redactDigest(line: String, onMask: () -> Unit): String {
+        val start = digestStart.find(line) ?: return line
+        return buildString {
+            var offset = 0
+            var marker: MatchResult? = start
+            while (marker != null) {
+                val begin = marker.range.last + 1
+                append(line, offset, begin)
+                offset = begin
+                while (true) {
+                    val field = digestParameter.matchAt(line, offset) ?: break
+                    append(field.groupValues[1]).append(field.groupValues[2]).append("<REDACTED_PRIVATE>")
+                    onMask()
+                    offset = field.range.last + 1
+                    val separator = digestSeparator.matchAt(line, offset) ?: break
+                    append(separator.value)
+                    offset = separator.range.last + 1
+                }
+                marker = digestStart.find(line, offset)
+            }
+            append(line, offset, line.length)
+        }
+    }
+
+    private val plainPhone = Regex("""(?<!\d)(?:86[- ]?)?1[3-9]\d{9}(?!\d)""")
+    private val longNumber = Regex("""(?<!\d)\d{14,}(?!\d)|(?i)\b[0-9a-f]{64}\b""")
+    private val strictSip = Regex("""(?i)(?<=sip:)\+?\d{5,}(?=[;>\s]|$)""")
+    private val strictCard = Regex("""(?i)\b(?:m?iccid|simSerialNumber|cardId|m?cardString)["']?\s*[=:]\s*["']?[a-f0-9*]{6,}|(?<!\d)\d{19,20}(?!\d)""")
+
+    fun redactLine(line: String, strictAiMode: Boolean = false): Result {
         var count = 0
         var current = line
+        fun mask(pattern: Regex, replacement: String) {
+            current = pattern.replace(current) {
+                count++
+                replacement
+            }
+        }
+        if (strictAiMode) {
+            mask(strictSip, "<REDACTED_USER>")
+            mask(subscription, "subId=<PRIVATE>")
+            mask(strictCard, "<REDACTED_ICCID>")
+            mask(privateTail, "<REDACTED_PRIVATE>")
+            current = redactDigest(current) { count++ }
+            for (pattern in listOf(privateFields, privateNames)) {
+                current = pattern.replace(current) { field ->
+                    count++
+                    field.groupValues[1] + "<REDACTED_PRIVATE>"
+                }
+            }
+        }
 
         current = embeddedLaunchRegex.replace(current) { match ->
             count++
@@ -168,9 +244,20 @@ object DiagnosticRedactor {
             "<REDACTED_PHONE>"
         }
 
+        // 本地报告保留已脱敏的 IMS 域名，AI 模式不保留鉴权头的任何参数。
+        current = credentials.replace(current) {
+            count++
+            val domain = if (strictAiMode) null else bareDomain.find(it.value)?.value
+            "<REDACTED_AUTH>" + domain.orEmpty()
+        }
+        mask(networkId, "<REDACTED_NETWORK>")
+        mask(plainPhone, "<REDACTED_PHONE>")
+        if (strictAiMode) mask(longNumber, "<REDACTED_ID>")
+
         current = ipv4Regex.replace(current) { match ->
-            val ip = match.groupValues[1]
-            if (ip in safeIps) {
+            // 第一分支匹配整组基带键值，第二分支才捕获待脱敏地址。
+            val ip = match.groups[1]?.value
+            if (ip == null || ip in safeIps) {
                 match.value
             } else {
                 count++

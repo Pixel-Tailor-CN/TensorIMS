@@ -1,0 +1,4 @@
+<network-security-config>
+    <!-- 动态局域网例外由 AiEndpointValidator 在每次连接前校验。 -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -1,6 +1,7 @@
 package app.mystery0.ims.tensor.diagnostics
 
 import android.util.Log
+import java.io.InputStream
 import app.mystery0.ims.tensor.bridge.IDiagnosticStreamCallback
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -12,6 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object ShellDiagnosticCollector {
     private const val TAG = "ShellDiagCollector"
+    internal const val RADIO_HARD_LIMIT = 24 * 1024 * 1024
     private const val CHUNK_SIZE = 64 * 1024
 
     private val watchdog = Executors.newSingleThreadScheduledExecutor { runnable ->
@@ -41,33 +43,10 @@ object ShellDiagnosticCollector {
                 runCatching { started.destroyForcibly() }
             }, target.timeoutMs, TimeUnit.MILLISECONDS)
 
-            val buffer = ByteArray(CHUNK_SIZE)
-            var remaining = target.maxBytes
-            started.inputStream.use { input ->
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    if (read > remaining) {
-                        if (remaining > 0) {
-                            callback.onChunk(buffer.copyOf(remaining))
-                        }
-                        truncated = true
-                        started.destroyForcibly()
-                        break
-                    }
-                    callback.onChunk(if (read == buffer.size) buffer.copyOf() else buffer.copyOf(read))
-                    remaining -= read
-                    if (remaining == 0) {
-                        // 继续探测是否还有后续字节以准确标记截断。
-                        val extra = input.read()
-                        if (extra != -1) {
-                            truncated = true
-                            started.destroyForcibly()
-                        }
-                        break
-                    }
-                }
+            truncated = started.inputStream.use { input ->
+                readBounded(target, input) { callback.onChunk(it) }
             }
+            if (truncated) started.destroyForcibly()
             if (!timedOut.get() && !truncated) {
                 if (started.waitFor(500, TimeUnit.MILLISECONDS)) {
                     exitCode = started.exitValue()
@@ -92,5 +71,19 @@ object ShellDiagnosticCollector {
             runCatching { process?.destroyForcibly() }
             runCatching { callback.onComplete(truncated, exitCode, errorMessage) }
         }
+    }
+
+    /** 仅探测一个额外字节判断截断，不再向 Binder 发送上限之外的数据。 */
+    internal fun readBounded(target: DiagnosticStreamTarget, input: InputStream, send: (ByteArray) -> Unit): Boolean {
+        var remaining = if (target == DiagnosticStreamTarget.RADIO_LOGCAT) RADIO_HARD_LIMIT else target.maxBytes
+        val buffer = ByteArray(CHUNK_SIZE)
+        while (remaining > 0) {
+            val size = input.read(buffer, 0, minOf(remaining, buffer.size))
+            if (size < 0) return false
+            check(size > 0)
+            send(buffer.copyOf(size))
+            remaining -= size
+        }
+        return input.read() != -1
     }
 }

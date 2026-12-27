@@ -149,7 +149,7 @@ class ApnIpv6Modifier : SessionInstrumentation() {
             check(ApnIpv6Selection.isDualStack(verified.protocol, verified.roamingProtocol)) {
                 "APN protocol read-back did not match IPV4V6"
             }
-            Log.i(TAG, "Enabled IPv4/IPv6 dual-stack on subId=$subId, rowId=${target.rowId}, apn=${target.apn}")
+            Log.i(TAG, "Enabled IPv4/IPv6 dual-stack on subId=$subId, rowId=${target.rowId}")
         } catch (failure: Throwable) {
             try {
                 check(simIdentityDigest(subId) == identity) { "SIM changed; APN rollback deferred" }

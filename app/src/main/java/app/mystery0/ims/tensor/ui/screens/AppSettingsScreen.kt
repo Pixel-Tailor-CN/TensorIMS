@@ -33,9 +33,12 @@ import java.util.Locale
 
 @Composable
 fun AppSettingsScreen(
+    aiModel: String?,
+    onOpenAiDiagnostics: () -> Unit,
     theme: AppTheme,
     backendReady: Boolean,
     exportingDiagnostics: Boolean,
+    captureBusy: Boolean,
     languageTag: String,
     supportedLanguageTags: List<String>,
     onSelectTheme: (AppTheme) -> Unit,
@@ -81,17 +84,25 @@ fun AppSettingsScreen(
             }
             SettingsSection(stringResource(R.string.settings_diagnostics)) {
                 GroupedSettingsItem(
+                    title = stringResource(R.string.ai_diag_title),
+                    summary = aiModel?.let { stringResource(R.string.ai_entry_model, it) }
+                        ?: stringResource(R.string.ai_diag_entry_summary_unconfigured),
+                    first = true, last = false, icon = Icons.Rounded.AutoAwesome,
+                    onClick = onOpenAiDiagnostics,
+                )
+                GroupedSettingsItem(
                     title = stringResource(R.string.diagnostics_export_title),
                     summary = stringResource(
                         if (exportingDiagnostics) R.string.diagnostics_exporting else R.string.diagnostics_export_summary,
                     ),
-                    first = true,
+                    first = false,
                     last = true,
                     icon = Icons.Rounded.BugReport,
                     trailing = if (exportingDiagnostics) {
                         { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                     } else null,
-                    onClick = if (exportingDiagnostics) null else {
+                    enabled = !captureBusy && !exportingDiagnostics,
+                    onClick = if (exportingDiagnostics || captureBusy) null else {
                         { dialog = if (backendReady) "export_ready" else "export_not_ready" }
                     },
                 )

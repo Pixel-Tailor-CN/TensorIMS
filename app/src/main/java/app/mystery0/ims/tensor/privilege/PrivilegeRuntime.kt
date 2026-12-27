@@ -753,6 +753,7 @@ object PrivilegeRuntime {
      * 先完成 shell 诊断流并释放临时服务，再执行只读 SIM/IMS/APN 快照，避免并发重入或重复执行回调。
      */
     suspend fun runDiagnosticSession(
+        strictAiMode: Boolean = false,
         timeoutMs: Long = 1_500L,
         collectStreams: suspend (
             streamCollector: suspend (
@@ -794,10 +795,10 @@ object PrivilegeRuntime {
                         return@tryExclusiveWithTimeout
                     }
                     collectStreams { target, outputFile ->
-                        app.mystery0.ims.tensor.diagnostics.DiagnosticsExporter.collectStreamToFile(
+                        app.mystery0.ims.tensor.diagnostics.DiagnosticCaptureEngine.collectStreamToFile(
                             binder = server.asBinder(),
                             target = target,
-                            outputFile = outputFile,
+                            outputFile = outputFile, strictAiMode = strictAiMode,
                             invoke = { callback -> server.collectDiagnostic(target.id, callback) },
                         )
                     }
@@ -808,10 +809,10 @@ object PrivilegeRuntime {
                     try {
                         app.mystery0.ims.tensor.diagnostics.OfficialDiagnosticClient.withService(context) { service ->
                             collectStreams { target, outputFile ->
-                                app.mystery0.ims.tensor.diagnostics.DiagnosticsExporter.collectStreamToFile(
+                                app.mystery0.ims.tensor.diagnostics.DiagnosticCaptureEngine.collectStreamToFile(
                                     binder = service.asBinder(),
                                     target = target,
-                                    outputFile = outputFile,
+                                    outputFile = outputFile, strictAiMode = strictAiMode,
                                     invoke = { callback -> service.collectDiagnostic(target.id, callback) },
                                 )
                             }

@@ -1,4 +1,5 @@
 [versions]
+kotlinx-serialization-json = "1.13.0"
 agp = "9.5.3"
 kotlin = "2.5.0"
 
@@ -27,6 +28,7 @@ bcpkix = "1.87"
 boringssl = "20251124"
 
 [libraries]
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization-json" }
 boringssl = { module = "io.github.vvb2060.ndk:boringssl", version.ref = "boringssl" }
 bcpkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bcpkix" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
@@ -48,6 +50,7 @@ material-icons-extended = { group = "androidx.compose.material", name = "materia
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

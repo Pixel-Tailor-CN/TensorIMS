@@ -7,6 +7,10 @@ import androidx.lifecycle.viewModelScope
 import app.mystery0.ims.tensor.ConfigurationOperations
 import app.mystery0.ims.tensor.R
 import app.mystery0.ims.tensor.ShizukuProvider
+import app.mystery0.ims.tensor.model.DraftImportCoordinator
+import app.mystery0.ims.tensor.model.DraftImportStatus
+import app.mystery0.ims.tensor.model.PendingDraftImport
+import app.mystery0.ims.tensor.privilege.PrivilegeRuntime
 import app.mystery0.ims.tensor.model.Feature
 import app.mystery0.ims.tensor.model.FeatureValue
 import app.mystery0.ims.tensor.model.ImsEditorState
@@ -28,17 +32,37 @@ class ImsConfigViewModel(private val app: Application) : AndroidViewModel(app) {
     val state = _state.asStateFlow()
     private val _customPreset = MutableStateFlow(repository.loadCustomPreset())
     val customPreset = _customPreset.asStateFlow()
-    private var generation = 0
+    private val generation get() = imports.generation
     private var shizukuReady = false
+
+    private val session get() = (app as app.mystery0.ims.tensor.Application).aiSessionManager
+    private val imports = DraftImportCoordinator({ session.claim(it) }, { session.isCurrent(it) })
+    val draftImportStatus = imports.draftImportStatus
+    fun acknowledgeImport() = imports.acknowledge()
+    /** 只在用户确认丢弃后用于导航至重置选项，不触发任何系统操作。 */
+    fun discardForNavigation() {
+        check(!_state.value.applying)
+        imports.advance()
+        imports.finishImport(DraftImportStatus.EXPIRED)
+        _state.value = ImsEditorState()
+    }
+    fun hasDraftConflict() = imports.hasDraftConflict(state.value)
+
+    fun enqueueDraftImport(request: PendingDraftImport, discardConfirmed: Boolean = false): DraftImportStatus {
+        val result = imports.enqueue(request, state.value, PrivilegeRuntime.status.value, discardConfirmed)
+        if (result == DraftImportStatus.PENDING) _state.value = ImsEditorState(subId = request.subId, loading = true)
+        return result
+    }
 
     /** 只清理成功重置的当前目标，迟到结果不能覆盖用户切换后的草稿。 */
     fun reloadAfterReset(subId: Int, success: Boolean) {
         if (_state.value.subId != subId) return
+        imports.finishImport(DraftImportStatus.EXPIRED)
         if (success) {
             load(subId, shizukuReady, discardEdits = true)
         } else {
             // 失败可能发生在部分写入之后：保留草稿，但旧快照不能继续作为写入依据。
-            ++generation
+            imports.advance()
             _state.value = _state.value.copy(loading = false, applying = false, applied = false,
                 snapshots = _state.value.snapshots.map { it.copy(error = "Reset did not complete") },
                 error = app.getString(R.string.nav_reset_failed_snapshot))
@@ -47,15 +71,17 @@ class ImsConfigViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun load(subId: Int?, ready: Boolean, discardEdits: Boolean = false) {
         shizukuReady = ready
+        imports.selection(subId, ready, discardEdits)
+        val importing = imports.importing
         if (subId == null) {
-            ++generation
+            imports.advance()
             _state.value = ImsEditorState(subId = null)
             return
         }
         val sameSelection = _state.value.subId == subId
         if (!ready) {
             if (!sameSelection) {
-                ++generation
+                imports.advance()
                 _state.value = ImsEditorState(subId = subId)
             } else if (!_state.value.applying) {
                 // 后端失联或进入恢复态时保留同卡草稿与错误详情，不把 loading 卡在 true，
@@ -65,27 +91,40 @@ class ImsConfigViewModel(private val app: Application) : AndroidViewModel(app) {
             return
         }
         val previous = if (!discardEdits && sameSelection) _state.value else ImsEditorState(subId = subId)
-        val request = ++generation
+        val request = imports.advance()
         _state.value = previous.copy(loading = true, applying = false, applied = false, error = null)
         viewModelScope.launch {
             try {
                 val snapshots = ConfigurationOperations.run {
                     if (request != generation || !shizukuReady) return@run emptyList()
+                    if (importing) {
+                        val active = ShizukuProvider.readSimInfoResult(app)
+                        if (active.error != null || active.sims.none { it.subId == subId } ||
+                            !PrivilegeRuntime.status.value.isReady) return@run emptyList()
+                    }
                     val ids = if (subId == -1) ShizukuProvider.readSimInfoList(app).map { it.subId }
                         else listOf(subId)
                     ids.map { ShizukuProvider.readTargetConfig(app, it) }
                 }
                 if (request != generation) return@launch
-                _state.value = refreshedTargetState(previous, snapshots).copy(
+                val fresh = refreshedTargetState(previous, snapshots).copy(
                     error = if (snapshots.isEmpty()) app.getString(R.string.ims_no_active_sim)
                         else snapshots.filter { it.error != null }.joinToString("\n") {
                             "SIM ${it.subId}: ${it.error}"
                         }.ifBlank { null })
+                imports.consume(request, fresh, PrivilegeRuntime.status.value)?.let { _state.value = it }
             } catch (cancelled: CancellationException) {
+                if (request == generation && importing) {
+                    imports.failed(request)
+                    _state.value = _state.value.copy(loading = false)
+                }
                 throw cancelled
             } catch (e: Exception) {
                 Log.e("ImsConfigViewModel", "Configuration read failed", e)
-                if (request == generation) _state.value = _state.value.copy(loading = false, error = e.message)
+                if (request == generation) {
+                    imports.failed(request)
+                    _state.value = _state.value.copy(loading = false, error = e.message)
+                }
             }
         }
     }
