@@ -11,15 +11,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.mystery0.ims.tensor.R
@@ -57,54 +64,133 @@ internal fun UpdateDivider(time: Long, enabled: Boolean, compare: () -> Unit) {
     }
 }
 
-private val inlineToken = Regex("""\*\*([^*\n]+)\*\*|`([^`\n]+)`""")
-private val bullet = Regex("""^([-*+]|\d+[.)])\s+(.+)""")
+private val inlineToken = Regex("""`([^`\n]+)`|\*\*([^*\n]+)\*\*""")
+private val inlineCode = Regex("""`([^`\n]+)`""")
+
+private fun inlineText(body: String, codeBackground: Color) = buildAnnotatedString {
+    val codeStyle = SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground)
+    val boldStyle = SpanStyle(fontWeight = FontWeight.Bold)
+    val boldCodeStyle = codeStyle.copy(fontWeight = FontWeight.Bold)
+    var offset = 0
+    for (match in inlineToken.findAll(body)) {
+        append(body, offset, match.range.first)
+        val code = match.groups[1]
+        if (code != null) {
+            withStyle(codeStyle) { append(code.value) }
+        } else {
+            // 只在粗体内部再解析一层代码，代码中的星号保持原样。
+            val bold = match.groupValues[2]
+            var start = 0
+            for (nested in inlineCode.findAll(bold)) {
+                if (start < nested.range.first) withStyle(boldStyle) { append(bold, start, nested.range.first) }
+                withStyle(boldCodeStyle) { append(nested.groupValues[1]) }
+                start = nested.range.last + 1
+            }
+            if (start < bold.length) withStyle(boldStyle) { append(bold, start, bold.length) }
+        }
+        offset = match.range.last + 1
+    }
+    append(body, offset, body.length)
+}
 
 /** 只渲染文字样式，不创建链接、Intent 或可执行标注。 */
 @Composable
 internal fun AiMessageBlocks(text: String) {
+    val blocks = remember(text) { parseAiMarkdown(text) }
     val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
     SelectionContainer {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val blocks = remember(text) { text.split("```") }
-            blocks.forEachIndexed { i, block ->
-                if (i % 2 == 1) {
-                    val first = block.substringBefore('\n')
-                    val code = if ('\n' in block && first.matches(Regex("[a-zA-Z0-9_+-]*"))) block.substringAfter('\n') else block
-                    CodePanel(code.trimEnd('\n'))
-                } else for (line in block.lines()) {
-                    if (line.isBlank()) continue
-                    val heading = line.takeWhile { it == '#' }.length.takeIf { it in 1..3 && line.getOrNull(it) == ' ' }
-                    val item = bullet.matchEntire(line)
-                    val body = when {
-                        heading != null -> line.drop(heading + 1)
-                        item != null -> item.groupValues[2]
-                        else -> line
-                    }
-                    val style = when (heading) {
-                        1 -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                        2, 3 -> MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                        else -> MaterialTheme.typography.bodyLarge
-                    }
-                    val annotated = buildAnnotatedString {
-                        if (item != null) {
-                            val prefix = item.groupValues[1]
-                            append(if (prefix.first().isDigit()) "$prefix  " else "•  ")
-                        }
-                        var offset = 0
-                        for (match in inlineToken.findAll(body)) {
-                            append(body.substring(offset, match.range.first))
-                            val bold = match.groups[1] != null
-                            withStyle(if (bold) SpanStyle(fontWeight = FontWeight.Bold) else
-                                SpanStyle(fontFamily = FontFamily.Monospace, background = colors.surfaceContainerHigh)) {
-                                append(match.groupValues[if (bold) 1 else 2])
+            for (block in blocks) when (block) {
+                is AiMarkdownBlock.CodeFence -> CodePanel(block.code)
+                is AiMarkdownBlock.Table -> MarkdownTable(block)
+                is AiMarkdownBlock.Heading -> {
+                    val style = if (block.level == 1) typography.titleMedium else typography.titleSmall
+                    Text(inlineText(block.text, colors.surfaceContainerHigh), color = colors.onBackground,
+                        style = style.copy(fontWeight = FontWeight.SemiBold))
+                }
+                is AiMarkdownBlock.Quote -> Text(
+                    inlineText(block.text, colors.surfaceContainerHigh),
+                    Modifier.fillMaxWidth().drawBehind {
+                        val barWidth = 3.dp.toPx()
+                        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - barWidth else 0f
+                        drawRoundRect(
+                            color = colors.outlineVariant,
+                            topLeft = Offset(x, 0f),
+                            size = Size(barWidth, size.height),
+                            cornerRadius = CornerRadius(barWidth / 2),
+                        )
+                    }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                    style = typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                is AiMarkdownBlock.ListItem -> {
+                    val marker = if (block.marker.first().isDigit()) block.marker else "•"
+                    Text(inlineText("$marker  ${block.text}", colors.surfaceContainerHigh),
+                        color = colors.onBackground, style = typography.bodyLarge.copy(textIndent = TextIndent(restLine = 22.sp)))
+                }
+                is AiMarkdownBlock.Paragraph -> Text(inlineText(block.text, colors.surfaceContainerHigh),
+                    color = colors.onBackground, style = typography.bodyLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarkdownTable(table: AiMarkdownBlock.Table) {
+    val colors = MaterialTheme.colorScheme
+    val headerStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+    val bodyStyle = MaterialTheme.typography.bodyMedium
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    // 只缓存内容固有宽度，横竖屏切换时按可用宽度重新分配。
+    val measured = remember(table, density.density, density.fontScale, measurer, headerStyle, bodyStyle) {
+        with(density) {
+            fun width(text: String, style: TextStyle) = measurer.measure(
+                inlineText(text, Color.Transparent), style = style, softWrap = false, maxLines = 1,
+            ).size.width.toDp()
+            table.headers.mapIndexed { index, title ->
+                val header = width(title, headerStyle) + 24.dp
+                val samples = table.rows.take(12).map { it[index] }.sortedByDescending { it.length }.take(2)
+                val body = samples.maxOfOrNull { width(it, bodyStyle) } ?: 0.dp
+                header to maxOf(header, body + 24.dp)
+            }
+        }
+    }
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = colors.surfaceContainerLow,
+        border = BorderStroke(1.dp, colors.outlineVariant)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val maxColWidth = (maxWidth * 0.72f).coerceAtLeast(180.dp)
+            val widths = measured.map { (header, content) ->
+                val minColWidth = maxOf(72.dp, header.coerceAtMost(120.dp))
+                content.coerceIn(minColWidth, maxColWidth)
+            }
+            val totalWidth = widths.fold(0.dp) { sum, width -> sum + width }
+            val scroll = rememberScrollState()
+            val modifier = if (totalWidth >= maxWidth) Modifier.horizontalScroll(scroll).width(totalWidth)
+                else Modifier.fillMaxWidth()
+            Column(modifier) {
+                for (row in -1 until table.rows.size) {
+                    val header = row == -1
+                    val cells = if (header) table.headers else table.rows[row]
+                    val background = if (header) colors.surfaceContainerHigh else colors.surfaceContainerLow
+                    val code = if (header) colors.surfaceContainerHighest else colors.surfaceContainerHigh
+                    if (!header) HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).background(background),
+                        verticalAlignment = Alignment.Top) {
+                        cells.forEachIndexed { index, cell ->
+                            val align = when (table.alignments[index]) {
+                                TableAlignment.START -> TextAlign.Start
+                                TableAlignment.CENTER -> TextAlign.Center
+                                TableAlignment.END -> TextAlign.End
                             }
-                            offset = match.range.last + 1
+                            // 共用权重，剩余宽度按比例分配，并由 Row 统一处理像素取整。
+                            Text(inlineText(cell, code),
+                                Modifier.weight(widths[index].value).padding(horizontal = 12.dp, vertical = 10.dp),
+                                style = if (header) headerStyle else bodyStyle, textAlign = align,
+                                color = colors.onSurface)
                         }
-                        append(body.substring(offset))
                     }
-                    Text(annotated, color = colors.onBackground, style = if (item == null) style
-                        else style.copy(textIndent = TextIndent(restLine = 22.sp)))
                 }
             }
         }

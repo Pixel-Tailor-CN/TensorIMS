@@ -39,6 +39,21 @@ class DiagnosticSnapshotStoreTest {
         assertEquals(expected, snapshot.overview.device)
         val outgoing = snapshot.policy.filter(Json.encodeToJsonElement(snapshot.overview))
         assertEquals(Json.encodeToJsonElement(expected), outgoing.jsonObject["device"])
+
+        for (status in listOf(DiagnosticItemStatus.OK, DiagnosticItemStatus.FAILED)) {
+            val capture = sampleCapture()
+            val summary = DiagnosticItemRecord("ims_apn_summary.txt", status)
+            val withSummary = snapshotStore(temp.newFolder()) {
+                capture.copy(items = capture.items + summary, simListStatus = status)
+            }
+            val published = runBlocking { withSummary.capture() }
+            assertEquals(status.name, published.overview.simListStatus)
+            assertFalse("ims_apn_summary" in published.overview.sources)
+            val disk = Json.parseToJsonElement(published.directory.resolve("manifest.json").readText())
+            val overview = disk.jsonObject["overview"]!!.jsonObject
+            assertEquals(JsonPrimitive(status.name), overview["simListStatus"])
+            assertFalse("ims_apn_summary" in overview["sources"]!!.jsonObject)
+        }
     }
 
     @Test

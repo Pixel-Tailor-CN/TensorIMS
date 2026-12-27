@@ -4,6 +4,8 @@ import app.mystery0.ims.tensor.diagnostics.CaptureResult
 import app.mystery0.ims.tensor.diagnostics.CapturedSim
 import app.mystery0.ims.tensor.diagnostics.DiagnosticRedactor
 import app.mystery0.ims.tensor.model.Feature
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 
@@ -29,6 +31,8 @@ data class SnapshotOverview(
     val device: Map<String, String>,
     val sources: Map<String, SourceInfo>,
     val sims: List<SimOverview>,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault val simListStatus: String = "OK",
 )
 
 @Serializable

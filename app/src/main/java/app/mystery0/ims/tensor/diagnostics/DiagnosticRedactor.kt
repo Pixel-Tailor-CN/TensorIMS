@@ -91,9 +91,12 @@ object DiagnosticRedactor {
         """(?i)\b(?:m?b?ssid)["']?\s*[:=].*|(?<![\da-f])(?:[\da-f]{2}[:-]){5}[\da-f]{2}(?![\da-f])""",
     )
     private val subscription = Regex("""(?i)\bm?sub(?:scription)?id["']?\s*[:=]\s*["']?-?\d+""")
-    // 仅对没有稳定字段边界的自定义字符串、路径和整段 APN 记录隐藏余下内容。
+    // 路径和整段 APN 记录直接隐藏，配置键仅在赋值、getprop 或 XML 值前隐藏行尾。
     private val privateTail = Regex(
-        """(?i)(?:carrier_name_string|ims_user_agent|user-agent\s*[:=]|apnsetting|modified apns|build[ .]fingerprint|persistent_volte_|privilege_operations|apn_ipv6_).*""",
+        """(?i)(?:apnsetting|persistent_volte_|privilege_operations|apn_ipv6_).*""",
+    )
+    private val privateKeyTail = Regex(
+        """(?i)(\b(?:carrier_name_string|(?:ims\.)?ims_user_agent(?:_string)?|user-agent|modified apns|build[ .]fingerprint)\b(?:["'\]]?\s*[:=]\s*|["']\s*>)).*""",
     )
     private const val FIELD_VALUE = """(?:"(?:\\.|[^"\\]++)*+"|'(?:\\.|[^'\\]++)*+'|["']?[^\s,;}\]"']++)"""
     private val privateFields = Regex(
@@ -152,7 +155,7 @@ object DiagnosticRedactor {
             mask(strictCard, "<REDACTED_ICCID>")
             mask(privateTail, "<REDACTED_PRIVATE>")
             current = redactDigest(current) { count++ }
-            for (pattern in listOf(privateFields, privateNames)) {
+            for (pattern in listOf(privateKeyTail, privateFields, privateNames)) {
                 current = pattern.replace(current) { field ->
                     count++
                     field.groupValues[1] + "<REDACTED_PRIVATE>"

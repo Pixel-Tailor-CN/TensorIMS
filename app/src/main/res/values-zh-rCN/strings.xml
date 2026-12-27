@@ -383,6 +383,9 @@
     <string name="ai_diag_proposal_col_snapshot">快照值 → 建议值</string>
     <string name="ai_diag_proposal_load_draft">载入到 IMS 配置草稿</string>
     <string name="ai_diag_proposal_stale">快照已更新，该建议已失效</string>
+    <string name="ai_diag_nr_mode_none">无</string>
+    <string name="ai_diag_snapshot_value">快照值</string>
+    <string name="ai_diag_suggested_value">建议值</string>
     <string name="ai_diag_nr_mode_preserved">已自动保留当前 %1$s 模式</string>
     <string name="ai_provider_settings_title">AI 供应商设置</string>
     <string name="ai_provider_key_saved">已加密保存（与当前接口地址绑定）</string>

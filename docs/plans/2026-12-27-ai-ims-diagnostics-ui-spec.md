@@ -109,6 +109,7 @@
    - 多卡且未锁定时，展示 `FlowRow` `FilterChip`（`全部活跃 SIM`、`SIM 1 · ...`、`SIM 2 · ...`）。附一行说明：系统诊断日志可能同时包含其他 SIM 的脱敏信息。
 2. **当前快照采集清单**（`currentSnapshot`）：
    - 采集时间窗、总耗时、采集时后端模式与代际信息、以及是否存在可对比的 `previousSnapshot`（显示时间）；
+   - 单列“SIM 列表读取”状态。只要 `simListStatus` 非 `OK` 就提示部分快照，不能把读取异常解释成无卡。AI 快照的 `sources` 不列出 `ims_apn_summary`，本地 ZIP 继续保留摘要文件。
    - 逐项列表展示 5 路 Shell 流（`radio_logcat`、`carrier_config`、`phone`、`isub`、`telephony.registry`）、逐卡只读状态（`IMS 能力` / `CarrierConfig`）及本地 `app_logcat` 的状态徽章（`完整` / `尾部截断 4 MiB` / `跳过` / `超时` / `失败`）。
 3. **快捷动作**：若实时后端处于 `RECOVERY_REQUIRED` 或未就绪，底部提供「前往特权模式设置」`OutlinedButton`。
 
@@ -147,10 +148,14 @@
 4. **AI 回答正文（`AiMessageBlocks`）**：
    - 全宽排版（无窄气泡框），文字色 `onBackground`，包裹在 `SelectionContainer` 内支持长按自由复制日志/诊断结论。
    - 纯 Compose + `AnnotatedString` 轻量块级解析，**严格支持以下子集**（零第三方 Markdown 库）：
-     - 一至三级标题（`#` / `##` / `###` → `titleMedium` / `titleSmall`，`FontWeight.SemiBold`）；
+     - 一至六级标题。一级使用 `titleMedium`，二至六级使用 `titleSmall`，均为 `FontWeight.SemiBold`。超过六个 `#` 或其后缺空格时保留为普通段落；
+     - 引用行允许在 `>` 前缩进 0–3 个空格。忽略空引用，避免流式生成时出现空竖条。正文使用 `bodyMedium` 和 `onSurfaceVariant`，沿用行内样式。在 `Text` 上用 `drawBehind` 绘制 3 dp 宽的 `outlineVariant` 圆角竖条，随阅读方向靠左或靠右，起始侧内边距 12 dp，上下各 2 dp。围栏代码内的标题与引用标记均按原文显示；
      - 无序/有序列表（正确挂起缩进）；
-     - 行内样式：`**加粗**`、`` `行内代码` ``（等宽 `FontFamily.Monospace` + `surfaceContainerHigh` 浅底色，允许长配置键名自然换行不截断）；
+     - 行内样式：`**加粗**`、`` `行内代码` ``（等宽 `FontFamily.Monospace` + `surfaceContainerHigh` 浅底色，允许长配置键名自然换行不截断）。优先识别行内代码，代码中的星号按原文显示。粗体内允许嵌入多个单层代码片段，保留粗体字重、等宽字体和代码背景色；
      - 代码块（```` ``` ```` → 独立 `Surface(shape = RoundedCornerShape(12.dp), color = surfaceContainerHighest)` + `horizontalScroll` 等宽文本 + 右上角一键复制按钮）；
+     - 原生 GFM 表格由纯 Kotlin `parseAiMarkdown` 解析，优先识别围栏代码。表头须有 2–8 列，分隔行须等列，每格至少三个短横线，两端冒号指定对齐。允许省略边框竖线，转义竖线和行内代码中的竖线不切列。流式分隔行尚未合法时展示原文，短行补空，超列数据行或无分隔符行另起块。超过 8 列或 50 个数据行时整表回退为原文。
+     - `MarkdownTable` 使用 12 dp 圆角、1 dp `outlineVariant` 边框与行分隔线，无竖线或斑马纹。表头用 `surfaceContainerHigh` 和半粗 `labelLarge`，数据用 `surfaceContainerLow` 和 `bodyMedium`，代码背景各提高一级。行高至少 40 dp，顶对齐，单元格水平和垂直内边距分别为 12、10 dp。
+     - 每列只测量表头及前 12 行中最长的至多两个单元格，单行测量结果按表格内容、密度及字号缓存。计入 24 dp 内边距后，以表头宽度限制在 72–120 dp 作为下限，以上下文宽度的 72% 与 180 dp 中较大者为上限。窄表按列宽比例铺满，宽表共用一个横滚容器，表头和所有数据行同步。复用正文选择容器。
      - **严禁将模型正文中的任意 Markdown 链接 `[text](url)` 渲染为可点击外部跳转或应用内动作按钮**（纯文本展示即可，杜绝钓鱼与误导）。
    - **流式/异常尾标**：
      - 正在输出正文且尚未结束：末尾显示轻量加载状态行（`CircularProgressIndicator(12.dp)` + 「正在生成…」）。
@@ -176,7 +181,9 @@
   1. **不可变原生可信顶栏**：`Icons.Rounded.VerifiedUser`（`primary`）+ 固定客户端文案「已校验单卡配置建议 · 仅载入草稿，不会自动写入」。
   2. **目标单卡锁定行**（客户端本地映射）：`Icons.Rounded.SimCard` + 真实卡名与槽位（如「目标 SIM：SIM 2 · 中国联通（仅作用于此卡）」）。
   3. **结构化变更对照表（核心防误导区）**：
-     - 显式表头列名：**「配置项」 | 「快照值 → 建议值」**（严格使用“快照值”，不写容易误解的“当前实时值”）；
+     - 独立 `ProposalComparisonTable` 内按项合并语义，行上下各留 10 dp，行间用 `outlineVariant` 分隔。关联键和模式保留提示在主行下方留 4 dp，全宽显示。
+     - 字号缩放低于 1.35 时，表头使用 `labelMedium`，下留 8 dp。左列标题与右列值的宽度权重为 1 和 1.15。右列用 `FlowRow` 靠末端排布旧值、箭头与半粗主色建议值，箭头始终跟随建议值整体换行。表头列名为**「配置项」 | 「快照值 → 建议值」**（严格使用“快照值”，不写容易误解的“当前实时值”）；
+     - 字号缩放达到 1.35 时整卡省略表头，每项在标题下分行标注“快照值”和“建议值”。建议卡内 `FIVE_G_NR_MODE=-1` 显示“无”，配置选择弹窗保留完整说明。
      - 逐项渲染 `Feature` 本地化名称、`snapshotValueLabel → targetValueLabel`（单卡值缺失时明确显示“未读取”，不得回退为“各卡不同”）；
      - **方向性多键联动提示**（由客户端按 `TargetConfigMapper` 真实目标方向生成，非模型编造）：
        - 例：开启 `VOWIFI` 时标注“应用时将写入 5 个关联运营商键”，关闭 `VOWIFI` 时仅写主开关键不误标 5 键；
@@ -194,6 +201,7 @@
 
 ### 5.2 非 Feature 页面引导卡片（`AiNavigationHintCard`）
 当工具返回合法 `NavigationHint`（`OPEN_APN_IPV6` / `OPEN_PERSISTENT_VOLTE` / `OPEN_IMS_CONFIG_FOR_RESET`）时独立渲染轻量次级卡片（`surfaceContainerHigh` + `1.dp` `outlineVariant` 边框）：
+- 16 dp 圆角，外部不额外增加顶部间距。左右内边距 16 dp，上下分别为 14、12 dp。首行 20 dp 图标与说明顶部对齐，间隔 10 dp。下留 12 dp 后独立一行靠末端放置最小高度 48 dp 的按钮，文字居中。
 - 仅包含客户端固定图标、固定说明文案（明确“仅跳转页面，不会自动修改系统设置”）与单个 `OutlinedButton`（按钮文字仅限“前往/查看/打开”，严禁“立即修复/一键重置”）：
   - `OPEN_APN_IPV6` →「前往移动数据 IPv6 设置」（跳转 `APN_IPV6`）
   - `OPEN_PERSISTENT_VOLTE` →「前往高级工具（持久化 VoLTE）」（若关联明确活跃单卡且无未保存草稿冲突，同步选卡并跳转 `ADVANCED_TOOLS`）
@@ -263,6 +271,9 @@
 | `ai_diag_proposal_col_snapshot` | 快照值 → 建议值 | Snapshot → Suggested |
 | `ai_diag_proposal_load_draft` | 载入到 IMS 配置草稿 | Load into IMS Config draft |
 | `ai_diag_proposal_stale` | 快照已更新，该建议已失效 | Snapshot updated; this suggestion is no longer valid |
+| `ai_diag_nr_mode_none` | 无 | None |
+| `ai_diag_snapshot_value` | 快照值 | Snapshot |
+| `ai_diag_suggested_value` | 建议值 | Suggested |
 | `ai_diag_nr_mode_preserved` | 已自动保留当前 %1$s 模式 | Preserves current %1$s mode |
 | `ai_provider_settings_title` | AI 供应商设置 | AI Provider Settings |
 | `ai_provider_key_saved` | 已加密保存（与当前接口地址绑定） | Saved encrypted (bound to current Base URL) |

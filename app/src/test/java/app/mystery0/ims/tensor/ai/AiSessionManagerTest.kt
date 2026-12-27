@@ -152,17 +152,19 @@ class AiSessionManagerTest {
     }
 
     @Test
-    fun limitsModelRequestsToEight() {
+    fun limitsModelRequestsToTwelve() {
         loop(1)
-        assertEquals(8, transport.requests.size)
-        assertEquals(7, replies().size)
+        assertEquals(12, transport.requests.size)
+        assertEquals(11, replies().size)
+        assertTrue(manager.state.value.turns.single().limited)
     }
 
     @Test
-    fun limitsToolsToTwelve() {
+    fun limitsToolsToSixteen() {
         loop(4)
-        assertEquals(12, replies().size)
-        assertEquals(4, transport.requests.size)
+        assertEquals(16, replies().size)
+        assertEquals(5, transport.requests.size)
+        assertTrue(manager.state.value.turns.single().limited)
     }
 
     @Test
@@ -174,12 +176,13 @@ class AiSessionManagerTest {
     }
 
     @Test
-    fun limitsTotalToolOutputToThirtyTwoKiB() {
+    fun limitsTotalToolOutputToNinetySixKiB() {
         loop(2, large = true)
         val bodies = replies().map { it["content"]!!.jsonPrimitive.content }
-        assertTrue(bodies.sumOf { it.toByteArray().size } in 24000..32768)
+        assertTrue(bodies.sumOf { it.toByteArray().size } in 80000..98304)
         assertTrue("LIMIT" in bodies)
-        assertTrue(bodies.size < 12)
+        assertTrue(bodies.size < 16)
+        assertTrue(manager.state.value.turns.single().limited)
     }
 
     @Test
@@ -236,7 +239,7 @@ internal fun sessionFixture(root: File, transport: ScriptTransport, configured: 
     val repo = AiProviderRepository(DiskCredentials(root.resolve("credentials")), "app.mystery0.ims.tensor") { key }
     val manager = AiSessionManager(repo, ChatCompletionClient(transport), { 1000L }) {
         snapshotStore(root.resolve("snapshots")) { dir ->
-            dir.resolve("radio_logcat.txt").writeText("IMS\n" + (1..18).joinToString("") { "large$it!" + "x".repeat(7400) + "\n" })
+            dir.resolve("radio_logcat.txt").writeText("IMS\n" + (1..24).joinToString("") { "large$it!" + "x".repeat(7400) + "\n" })
             sampleCapture()
         }
     }

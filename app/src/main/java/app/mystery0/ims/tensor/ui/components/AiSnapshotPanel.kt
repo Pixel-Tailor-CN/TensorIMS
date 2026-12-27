@@ -19,7 +19,8 @@ import app.mystery0.ims.tensor.model.*
 import app.mystery0.ims.tensor.privilege.*
 import kotlinx.serialization.json.*
 
-private val SnapshotOverview.partial get() = sources.values.any { it.status !in setOf("OK", "OK_TRUNCATED") } ||
+private val SnapshotOverview.partial get() = simListStatus != "OK" ||
+    sources.values.any { it.status !in setOf("OK", "OK_TRUNCATED") } ||
     sims.any { it.capabilityStatus != "OK" || it.configStatus != "OK" }
 
 @Composable
@@ -104,6 +105,7 @@ internal fun AiSnapshotPanel(state: DiagnosisState, backend: BackendStatus, sims
                     backendModeLabel(BackendMode.valueOf(snapshot.mode)), state.epoch))
                 Text(state.previous?.let { stringResource(R.string.ai_previous, aiTime(it.endedAt)) }
                     ?: stringResource(R.string.ai_no_previous))
+                SourceRow(stringResource(R.string.ai_sim_read), SourceInfo(snapshot.simListStatus, 0, "NONE"))
                 snapshot.sources.forEach { (name, source) -> SourceRow(sourceLabel(name), source) }
                 snapshot.sims.forEach { sim ->
                     SourceRow(stringResource(R.string.ai_capability, sim.simAlias),

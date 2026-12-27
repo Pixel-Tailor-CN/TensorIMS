@@ -383,6 +383,9 @@
     <string name="ai_diag_proposal_col_snapshot">Snapshot → Suggested</string>
     <string name="ai_diag_proposal_load_draft">Load into IMS Config draft</string>
     <string name="ai_diag_proposal_stale">Snapshot updated; this suggestion is no longer valid</string>
+    <string name="ai_diag_nr_mode_none">None</string>
+    <string name="ai_diag_snapshot_value">Snapshot</string>
+    <string name="ai_diag_suggested_value">Suggested</string>
     <string name="ai_diag_nr_mode_preserved">Preserves current %1$s mode</string>
     <string name="ai_provider_settings_title">AI Provider Settings</string>
     <string name="ai_provider_key_saved">Saved encrypted (bound to current Base URL)</string>

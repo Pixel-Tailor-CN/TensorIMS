@@ -4,14 +4,19 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.mystery0.ims.tensor.R
 import app.mystery0.ims.tensor.ai.*
@@ -21,7 +26,8 @@ import app.mystery0.ims.tensor.privilege.BackendStatus
 @Composable
 private fun featureValue(feature: Feature, value: FeatureValue?): String = when (val data = value?.data) {
     is Boolean -> stringResource(if (data) R.string.ai_on else R.string.ai_off)
-    is Int -> carrierConfigChoiceLabel(feature, data)
+    is Int -> if (feature == Feature.FIVE_G_NR_MODE && data == -1) stringResource(R.string.ai_diag_nr_mode_none)
+        else carrierConfigChoiceLabel(feature, data)
     else -> stringResource(R.string.ai_unknown)
 }
 
@@ -54,30 +60,7 @@ internal fun AiDraftProposalCard(
                 Icon(Icons.Rounded.SimCard, null)
                 Text(stringResource(R.string.ai_target, suggestion.targetLabel))
             }
-            Row {
-                Text(stringResource(R.string.ai_feature), Modifier.weight(1f))
-                Text(stringResource(R.string.ai_diag_proposal_col_snapshot), Modifier.weight(1f))
-            }
-            request.targets.forEach { (feature, target) ->
-                HorizontalDivider()
-                Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Row {
-                        Text(stringResource(feature.showTitleRes), Modifier.weight(1f))
-                        val old = featureValue(feature, request.baselineValues[feature])
-                        val next = featureValue(feature, target)
-                        Text("$old → $next", Modifier.weight(1f), color = colors.primary)
-                    }
-                    val count = when (target.data) {
-                        true -> TargetConfigMapper.enabledValues(feature).size
-                        false -> TargetConfigMapper.disabledValues(feature).size
-                        else -> 1
-                    }
-                    if (count > 1) Text(stringResource(R.string.ai_linked, count),
-                        style = MaterialTheme.typography.labelMedium)
-                    if (feature == Feature.FIVE_G_NR_MODE && suggestion.preservedMode)
-                        Text(stringResource(R.string.ai_diag_nr_mode_preserved, featureValue(feature, target)))
-                }
-            }
+            ProposalComparisonTable(suggestion)
             Text(stringResource(R.string.ai_explanation, suggestion.summary), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant)
             FlowRow(
@@ -97,6 +80,69 @@ internal fun AiDraftProposalCard(
 }
 
 @Composable
+private fun ProposalComparisonTable(suggestion: DraftSuggestion) {
+    val request = suggestion.pending
+    val stacked = LocalDensity.current.fontScale >= 1.35f
+    val colors = MaterialTheme.colorScheme
+    val typography = MaterialTheme.typography
+    Column(Modifier.fillMaxWidth()) {
+        if (!stacked) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+            Text(stringResource(R.string.ai_feature), Modifier.weight(1f),
+                style = typography.labelMedium, color = colors.onSurfaceVariant)
+            Text(stringResource(R.string.ai_diag_proposal_col_snapshot), textAlign = TextAlign.End,
+                style = typography.labelMedium, color = colors.onSurfaceVariant)
+        }
+        request.targets.entries.forEachIndexed { index, (feature, target) ->
+            if (index > 0) HorizontalDivider(color = colors.outlineVariant)
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp).semantics(mergeDescendants = true) {}) {
+                val title = stringResource(feature.showTitleRes)
+                val old = featureValue(feature, request.baselineValues[feature])
+                val next = featureValue(feature, target)
+                if (stacked) {
+                    Text(title, style = typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text("${stringResource(R.string.ai_diag_snapshot_value)}  $old",
+                        style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Text("${stringResource(R.string.ai_diag_suggested_value)}  $next",
+                        style = typography.bodyMedium, color = colors.primary, fontWeight = FontWeight.SemiBold)
+                } else {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(title, Modifier.weight(1f), style = typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.width(12.dp))
+                        FlowRow(
+                            Modifier.weight(1.15f),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            itemVerticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(old, style = typography.bodyMedium, color = colors.onSurfaceVariant)
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(14.dp),
+                                    tint = colors.onSurfaceVariant)
+                                Text(next, style = typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                                    color = colors.primary, softWrap = feature != Feature.FIVE_G_NR_MODE)
+                            }
+                        }
+                    }
+                }
+                val count = when (target.data) {
+                    true -> TargetConfigMapper.enabledValues(feature).size
+                    false -> TargetConfigMapper.disabledValues(feature).size
+                    else -> 1
+                }
+                val note = Modifier.fillMaxWidth().padding(top = 4.dp)
+                if (count > 1) Text(stringResource(R.string.ai_linked, count), note,
+                    style = typography.labelMedium, color = colors.onSurfaceVariant)
+                if (feature == Feature.FIVE_G_NR_MODE && suggestion.preservedMode) {
+                    Text(stringResource(R.string.ai_diag_nr_mode_preserved, next), note,
+                        style = typography.labelMedium, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AiNavigationHintCard(hint: NavigationHint, enabled: Boolean, navigate: (NavigationHint) -> Unit) {
     val label = when (hint) {
         NavigationHint.OPEN_APN_IPV6 -> R.string.ai_go_apn
@@ -104,12 +150,23 @@ private fun AiNavigationHintCard(hint: NavigationHint, enabled: Boolean, navigat
         NavigationHint.OPEN_IMS_CONFIG_FOR_RESET -> R.string.ai_go_reset
         NavigationHint.NONE -> return
     }
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.OpenInNew, null)
-            Text(stringResource(R.string.ai_only_nav))
-            OutlinedButton(enabled = enabled, onClick = { navigate(hint) }) { Text(stringResource(label)) }
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh,
+        border = BorderStroke(1.dp, colors.outlineVariant)) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top) {
+                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                Text(stringResource(R.string.ai_only_nav), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            OutlinedButton(enabled = enabled, onClick = { navigate(hint) },
+                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
+                Text(stringResource(label), textAlign = TextAlign.Center)
+            }
         }
     }
 }

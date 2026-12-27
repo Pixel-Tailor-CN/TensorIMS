@@ -281,16 +281,24 @@ class AiSessionManager internal constructor(
 }
 
 internal class TurnBudget {
+    private companion object {
+        const val MAX_REQUESTS = 12
+        const val MAX_TOOLS = 16
+        const val MAX_BYTES = 96 * 1024
+        const val LIMIT_RESERVE = 20
+        const val MAX_REPEATS = 2
+    }
+
     private val repeats = mutableMapOf<String, Int>()
     private var tools = 0
     private var bytes = 0
     private var exhausted = false
     var requests = 0
         private set
-    val summarize get() = exhausted || requests >= 7 || tools >= 12 || bytes >= 32768
+    val summarize get() = exhausted || requests >= MAX_REQUESTS - 1 || tools >= MAX_TOOLS || bytes >= MAX_BYTES
 
     fun request() {
-        check(requests < 8)
+        check(requests < MAX_REQUESTS)
         requests++
     }
 
@@ -299,10 +307,10 @@ internal class TurnBudget {
         repeats[tool.key] = count + 1
         // 为同一回复其余调用预留错误回包，保证每个 id 都能闭合且不超总字节数。
         val value = when {
-            exhausted || tools >= 12 -> "LIMIT"
+            exhausted || tools >= MAX_TOOLS -> "LIMIT"
             else -> {
                 tools++
-                if (count >= 2) exhausted = true
+                if (count >= MAX_REPEATS) exhausted = true
                 if (count > 0) "CACHED: see previous result" else try {
                     tool.execute()
                 } catch (cancelled: CancellationException) {
@@ -313,7 +321,7 @@ internal class TurnBudget {
                 }
             }
         }
-        val result = if (value.toByteArray().size + bytes > 32768 - 20) {
+        val result = if (value.toByteArray().size + bytes > MAX_BYTES - LIMIT_RESERVE) {
             exhausted = true
             "LIMIT"
         } else value

@@ -48,6 +48,7 @@ internal data class CaptureResult(
     val epoch: Long,
     val sims: List<CapturedSim>,
     val items: List<DiagnosticItemRecord>,
+    val simListStatus: DiagnosticItemStatus = DiagnosticItemStatus.OK,
 )
 
 internal typealias StreamReader = suspend (DiagnosticStreamTarget, File) -> DiagnosticStreamOutcome
@@ -79,6 +80,7 @@ class DiagnosticCaptureEngine internal constructor(
         var backend = sources.backend
         val items = linkedMapOf<String, DiagnosticItemRecord>()
         val cards = mutableListOf<CapturedSim>()
+        var simListStatus = DiagnosticItemStatus.FAILED
         fun blocked(): DiagnosticItemStatus? {
             owner.ensureActive()
             val now = sources.backend
@@ -104,7 +106,7 @@ class DiagnosticCaptureEngine internal constructor(
             collectSnapshots = {
                 val reason = blocked()
                 val result = if (reason == null) attempt { sources.sims() } else null
-                val status = reason ?: if (result == null || result.error != null) DiagnosticItemStatus.FAILED
+                simListStatus = reason ?: if (result == null || result.error != null) DiagnosticItemStatus.FAILED
                     else DiagnosticItemStatus.OK
                 result?.sims?.filter { it.subId >= 0 }?.sortedBy { it.simSlotIndex }?.forEach {
                     cards += CapturedSim(it)
@@ -121,10 +123,11 @@ class DiagnosticCaptureEngine internal constructor(
                     cards[i] = card.copy(config = config?.takeIf { it.error == null }, configStatus = stop ?:
                         if (config == null || config.error != null) DiagnosticItemStatus.FAILED else DiagnosticItemStatus.OK)
                 }
-                items[SUMMARY] = DiagnosticItemRecord(SUMMARY, status)
+                items[SUMMARY] = DiagnosticItemRecord(SUMMARY, simListStatus)
             },
         )
         if (skip != null) {
+            simListStatus = skip
             for (target in DiagnosticStreamTarget.entries) {
                 items.putIfAbsent(target.fileName, DiagnosticItemRecord(target.fileName, skip))
             }
@@ -159,7 +162,7 @@ class DiagnosticCaptureEngine internal constructor(
         owner.ensureActive()
         val log = sources.logs(workDir, strictAiMode)
         items[log.fileName] = log
-        return CaptureResult(backend.mode.name, backend.epoch, cards.toList(), items.values.toList())
+        return CaptureResult(backend.mode.name, backend.epoch, cards.toList(), items.values.toList(), simListStatus)
     }
 
     private suspend fun <T> attempt(read: suspend () -> T): T? = try {

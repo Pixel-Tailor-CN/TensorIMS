@@ -68,8 +68,9 @@ internal val toolDefinitions = buildList {
     define(OVERVIEW, "读取当前快照概览、采集完整性和各卡能力")
     define(INSPECT, "读取单卡配置，选填 dump 键子串", """$alias,"key_filter":{"type":"string"}""", "sim_alias")
     define(COMPARE, "按卡身份对比上一份快照", alias)
+    val logSources = DiagnosticSource.entries.map { it.name.lowercase() }
     define(SEARCH, "按字面量检索，默认从最新行向前", """
-        "source":{"type":"string","enum":${Json.encodeToString(DiagnosticSource.entries.map { it.name.lowercase() })}},
+        "source":{"type":"string","enum":${Json.encodeToString(logSources)}},
         "keywords":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":5},
         "match_mode":{"type":"string","enum":["ALL","ANY"]},"ignore_case":{"type":"boolean"},
         "context_lines":{"type":"integer","minimum":0,"maximum":3},"from_tail":{"type":"boolean"},
@@ -83,11 +84,17 @@ internal val toolDefinitions = buildList {
         }
         "\"${it.name}\":$type"
     }
-    define(PROPOSE, "仅构造单卡建议。证据使用当前 snapshotId 和 carrier_config + feature 或日志源 + lineNumber", """
+    val evidenceSources = listOf("carrier_config") + logSources
+    val evidenceRule = "source=carrier_config 时必填 feature 并省略 lineNumber，" +
+        "其余六类日志源必填该源 1..lines 范围内的 lineNumber 并省略 feature。"
+    define(PROPOSE, "仅构造单卡建议。证据使用当前 snapshotId。$evidenceRule", """
         $alias,"changes":{"type":"object","properties":{$features},"additionalProperties":false,"minProperties":1,"maxProperties":6},
-        "summary":{"type":"string"},"evidence_refs":{"type":"array","minItems":1,"items":{
+        "summary":{"type":"string"},"evidence_refs":{"type":"array","description":"$evidenceRule",
+        "minItems":1,"maxItems":12,"items":{
         "type":"object","additionalProperties":false,"required":["snapshotId","source"],"properties":{
-        "snapshotId":{"type":"string"},"source":{"type":"string"},"lineNumber":{"type":"integer"},"feature":{"type":"string"}}}},
+        "snapshotId":{"type":"string"},"source":{"type":"string","enum":${Json.encodeToString(evidenceSources)}},
+        "lineNumber":{"type":"integer","minimum":1,"description":"仅日志源必填，取值 1..lines"},
+        "feature":{"type":"string","description":"仅 carrier_config 必填，使用配置项枚举名"}}}},
         "navigation_hint":{"type":"string","enum":${Json.encodeToString(NavigationHint.entries.map { it.name })}}
     """, "sim_alias", "changes", "summary", "evidence_refs")
 }

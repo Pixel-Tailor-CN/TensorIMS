@@ -73,7 +73,7 @@ internal class DiagnosticSnapshotStore(
             val data = collect(work)
             check(data.items.any { it.status == DiagnosticItemStatus.OK || it.status == DiagnosticItemStatus.OK_TRUNCATED })
             val policy = AiDataPolicy(data, fingerprint)
-            val sources = data.items.associate {
+            val sources = data.items.filterNot { it.fileName == "ims_apn_summary.txt" }.associate {
                 val file = File(work, it.fileName)
                 val lines = if (file.isFile) file.useLines { seq -> seq.count() } else 0
                 val direction = when {
@@ -86,7 +86,8 @@ internal class DiagnosticSnapshotStore(
             val device = deviceInfo()
             val overview = SnapshotOverview(id, start, clock(), elapsed() - startTick,
                 data.mode, device.mapValues { (key, value) -> policy.outboundField(key, value) }, sources,
-                policy.cards.map { (alias, card) -> policy.overview(alias, card) })
+                policy.cards.map { (alias, card) -> policy.overview(alias, card) },
+                simListStatus = data.simListStatus.name)
             val manifest = SnapshotManifest(overview, data.epoch, policy.cards.mapValues { policy.config(it.value) })
             File(work, "manifest.json").outputStream().use {
                 it.write(Json.encodeToString(manifest).toByteArray())

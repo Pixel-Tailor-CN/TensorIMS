@@ -32,6 +32,14 @@ class DiagnosticToolRegistryTest {
         assertEquals(5, names.size)
         assertEquals(setOf("get_snapshot_overview", "inspect_sim_carrier_config", "compare_with_previous_snapshot",
             "search_diagnostic_stream", "propose_ims_config_draft"), names.toSet())
+        val proposal = toolDefinitions.single { it["function"]!!.jsonObject["name"] == JsonPrimitive(PROPOSE) }
+        val params = proposal["function"]!!.jsonObject["parameters"]!!.jsonObject
+        val refs = params["properties"]!!.jsonObject["evidence_refs"]!!.jsonObject
+        assertEquals(JsonPrimitive(12), refs["maxItems"])
+        val fields = refs["items"]!!.jsonObject["properties"]!!.jsonObject
+        val sources = listOf("carrier_config") + DiagnosticSource.entries.map { it.name.lowercase() }
+        assertEquals(Json.encodeToJsonElement(sources), fields["source"]!!.jsonObject["enum"])
+        assertEquals(JsonPrimitive(1), fields["lineNumber"]!!.jsonObject["minimum"])
     }
 
     @Test

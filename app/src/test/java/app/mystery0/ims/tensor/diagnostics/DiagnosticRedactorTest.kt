@@ -165,6 +165,19 @@ class DiagnosticRedactorTest {
 
     @Test
     fun strictModeMasksPrivateMetadata() {
+        for ((prefix, value) in listOf(
+            "carrier_name_string=" to "private123",
+            "ims.ims_user_agent_string=" to "private123",
+            "ims_user_agent: " to """"Secret UA"""",
+            """<string name="ims.ims_user_agent_string">""" to "SecretUA</string>",
+            "Build Fingerprint: " to "google/secret",
+            "[ro.build.fingerprint]: " to "[google/secret]",
+            "Modified APNs: " to "cmnet",
+            "User-Agent: " to "SecretUA",
+            "carrier_name_string=" to "CustomCarrier ims.ims_user_agent_string=SecretUA",
+        )) {
+            assertEquals(prefix + "<REDACTED_PRIVATE>", strict(prefix + value))
+        }
         for (key in listOf("identity", "identityDigest", "mCarrierName", "displayName", "apn", "mApnName", "username", "nonce")) {
             val masked = strict("$key=private123 mcc=460, mnc=00")
             assertFalse("private123" in masked)
@@ -180,6 +193,15 @@ class DiagnosticRedactorTest {
 
     @Test
     fun preservesDiagnosticFacts() {
+        for (text in listOf(
+            "考虑复位 CARRIER_NAME、IMS_USER_AGENT",
+            "inspect carrier_name_string and ims.ims_user_agent_string",
+            "check build.fingerprint and modified apns",
+        )) {
+            val result = strict(text)
+            assertEquals(text, result)
+            assertFalse("<REDACTED" in result)
+        }
         val version = "gsm.version.baseband=1.0.0.0"
         assertEquals(version, strict(version))
         assertEquals("baseband: 2.3.4.5 ip=<REDACTED_IP> addr=<REDACTED_IP>",
