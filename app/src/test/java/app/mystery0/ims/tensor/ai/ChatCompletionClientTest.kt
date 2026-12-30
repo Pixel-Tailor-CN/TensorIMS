@@ -166,6 +166,43 @@ class ChatCompletionClientTest {
         assertEquals("tool", transport.requests.last()["messages"]!!.jsonArray.last().jsonObject["role"]!!.jsonPrimitive.content)
         runBlocking { session.clear() }
     }
+
+    @Test
+    fun ignoresEmptyTrailingDeltaAfterFinishReason() {
+        val chunks = mutableListOf<String>()
+        val stream = delta("Hello") +
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n" +
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":null}],\"usage\":{\"total_tokens\":10}}\n\n" +
+            done
+        transport.respond = { Frame(stream, sse = true) }
+        assertEquals("Hello", chat(chunks).content)
+        assertEquals(listOf("Hello"), chunks)
+
+        // finish_reason 后夹带新正文仍必须拒绝。
+        val bad = delta("Hello") +
+            "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n" +
+            delta("Extra") + done
+        transport.respond = { Frame(bad, sse = true) }
+        assertThrows(IllegalArgumentException::class.java) { chat() }
+    }
+
+    @Test
+    fun treatsLengthTruncationAsIncompleteWithoutExecutingTools() {
+        val chunks = mutableListOf<String>()
+        val stream = delta("partial answer") +
+            "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"get_snapshot_overview\",\"arguments\":\"{}\"}}]},\"finish_reason\":\"length\"}]}\n\n" +
+            done
+        transport.respond = { Frame(stream, sse = true) }
+        assertThrows(EOFException::class.java) { chat(chunks) }
+        assertEquals(listOf("partial answer"), chunks)
+    }
+
+    @Test
+    fun handlesNonJsonHttp400ErrorBodyWithoutSerializationCrash() {
+        transport.respond = { Frame("<html>Bad Request</html>", status = 400) }
+        val ex = assertThrows(IOException::class.java) { chat() }
+        assertEquals("HTTP 400", ex.message)
+    }
 }
 
 internal class Frame(val text: String = """{"choices":[{"message":{"content":"ok"}}]}""", val status: Int = 200, val sse: Boolean = false)

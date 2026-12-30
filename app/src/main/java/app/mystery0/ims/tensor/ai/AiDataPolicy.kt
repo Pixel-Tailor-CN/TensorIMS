@@ -44,25 +44,54 @@ internal class SnapshotManifest(
 
 /** 卡身份与私有字面量不会进入协议 DTO。结构化输出仅过滤字符串值，避免破坏 JSON 语法。 */
 internal class AiDataPolicy(capture: CaptureResult, fingerprint: String) {
+    private companion object {
+        // 避免将常见电信协议词、标准 APN 名称或通用卡标签加入全局字面量脱敏，防止误伤日志与提问。
+        val SAFE_TECHNICAL_LITERALS = setOf(
+            "ims", "volte", "vowifi", "vonr", "vt", "ut", "lte", "nr", "sa", "nsa",
+            "5g", "4g", "3g", "2g", "gsm", "wcdma", "cdma", "sim", "esim", "apn",
+            "default", "mms", "supl", "dun", "hipri", "fota", "cbs", "ia", "xcap",
+            "emergency", "mcx", "ipv4", "ipv6", "ipv4v6", "sip", "sips", "tel",
+            "true", "false", "null", "none", "unknown", "ok", "error",
+        )
+        val GENERIC_SIM_LABEL = Regex("""(?i)^e?sim[\s_-]?\d{1,2}$""")
+
+        fun shouldMaskLiteral(raw: String): Boolean {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return false
+            val lower = trimmed.lowercase()
+            if (lower in SAFE_TECHNICAL_LITERALS || GENERIC_SIM_LABEL.matches(trimmed)) return false
+            if (trimmed.all { it.isDigit() } && trimmed.length < 4) return false
+            if (trimmed.length == 1 && trimmed[0].code < 128) return false
+            return true
+        }
+    }
+
     val cards = capture.sims.sortedBy { it.sim.simSlotIndex }
         .mapIndexed { i, card -> "SIM_${i + 1}" to card }.toMap()
 
     private val secrets = buildSet {
+        fun addCustom(value: String) {
+            if (shouldMaskLiteral(value)) add(value)
+        }
         add(fingerprint)
         for (card in cards.values) {
-            add(card.sim.displayName)
-            add(card.sim.carrierName)
+            addCustom(card.sim.displayName)
+            addCustom(card.sim.carrierName)
             for (label in card.capability?.modifiedApnNames.orEmpty()) {
-                add(label)
                 // 能力读取器同时有名称与接入点时会合并为“名称 (接入点)”。
                 if (label.endsWith(')') && " (" in label) {
-                    add(label.substringBeforeLast(" ("))
-                    add(label.substringAfterLast(" (").dropLast(1))
+                    val name = label.substringBeforeLast(" (")
+                    val apn = label.substringAfterLast(" (").dropLast(1)
+                    if (shouldMaskLiteral(name) || shouldMaskLiteral(apn)) add(label)
+                    addCustom(name)
+                    addCustom(apn)
+                } else {
+                    addCustom(label)
                 }
             }
             card.config?.let {
                 add(it.identity)
-                it.values.values.forEach { value -> (value.data as? String)?.let(::add) }
+                it.values.values.forEach { value -> (value.data as? String)?.let(::addCustom) }
             }
         }
     }.filter { it.isNotBlank() }.sortedByDescending { it.length }

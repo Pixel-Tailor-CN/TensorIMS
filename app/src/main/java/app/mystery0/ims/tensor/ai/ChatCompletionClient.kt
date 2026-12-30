@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import java.io.EOFException
 import java.io.InputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -130,7 +131,7 @@ internal class ChatCompletionClient(
             return transport.exchange(provider, body) { status, type, input ->
                 if (status !in 200..299) {
                     if (stream && status in listOf(400, 422)) {
-                        val error = wire.decodeFromString<ResponseFrame>(readBody(input)).error
+                        val error = runCatching { wire.decodeFromString<ResponseFrame>(readBody(input)).error }.getOrNull()
                         if (error != null && explicitlyUnsupported(error)) throw UnsupportedStream()
                     }
                     throw IOException("HTTP $status")
@@ -150,8 +151,13 @@ internal class ChatCompletionClient(
                     }
                     if (frame.choices.isEmpty()) return
                     val choice = frame.choices.single()
-                    require(finish == null)
                     val delta = requireNotNull(if (sse) choice.delta else choice.message)
+                    val hasPayload = !delta.content.isNullOrEmpty() || delta.reasoning != null || !delta.calls.isNullOrEmpty()
+                    if (finish != null) {
+                        // 部分兼容网关在 finish_reason 之后会补发仅带 usage 的空 delta 收尾帧。
+                        require(!hasPayload && (choice.finish == null || choice.finish == finish))
+                        return
+                    }
                     delta.content?.takeIf { it.isNotEmpty() }?.let {
                         received = true
                         text.append(it)
@@ -166,10 +172,12 @@ internal class ChatCompletionClient(
                         received = true
                         assembler.append(it, sse)
                     }
-                    finish = choice.finish
+                    if (choice.finish != null) finish = choice.finish
                 }
                 if (sse) SseEventParser().parse(input, ::consume) else consume(readBody(input))
-                require(finish == null || finish == "stop" || finish == "tool_calls")
+                require(finish == null || finish in setOf("stop", "tool_calls", "length"))
+                // 输出达到 max_tokens 截断时绝不执行半截工具调用，保留已输出的文本并按不完整处理。
+                if (finish == "length") throw EOFException("Truncated by length")
                 val calls = assembler.finish()
                 require(calls.isNotEmpty() || text.isNotEmpty())
                 require(finish != "tool_calls" || calls.isNotEmpty())

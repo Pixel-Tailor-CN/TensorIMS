@@ -60,6 +60,30 @@ class AiDataPolicyTest {
             assertFalse(value in policy.outbound(input))
         }
     }
+
+    @Test
+    fun doesNotMaskStandardTechnicalTermsOrShortSimLabels() {
+        val standardCard = sampleCard().copy(
+            sim = SimSelection(17, "SIM 1", "5G", 0),
+            capability = ImsCapabilityStatus(
+                apnState = ApnModificationState.IMS_MODIFIED,
+                modifiedApnCount = 2,
+                modifiedApnNames = listOf("IMS (ims)", "CustomName (ims)"),
+            ),
+            config = sampleCard().config!!.copy(
+                values = sampleCard().config!!.values + (CARRIER_NAME to fv("LTE")),
+            ),
+        )
+        val policy = AiDataPolicy(sampleCapture(listOf(standardCard)), "buildSecret")
+        val question = "SIM_1 为什么 IMS (ims) 注册失败？5G 和 LTE 状态 1 正常吗，CustomName 和 secretDigest 不应外泄"
+        val masked = policy.outbound(question)
+        for (kept in listOf("SIM_1", "IMS", "ims", "5G", "LTE", "1")) {
+            assertTrue("Expected $kept to remain in: $masked", kept in masked)
+        }
+        assertFalse("CustomName" in masked)
+        assertFalse("secretDigest" in masked)
+        assertFalse("buildSecret" in policy.outbound("buildSecret"))
+    }
 }
 
 internal fun fv(value: Any) = FeatureValue(value, when (value) {

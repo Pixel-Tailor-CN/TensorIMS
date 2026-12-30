@@ -53,8 +53,9 @@ fun AiProviderSettingsScreen(vm: AiDiagnosisViewModel, onBack: () -> Unit) {
     val endpoint = remember(url) { runCatching { AiEndpointValidator.validateAndNormalize(url) }.getOrNull() }
     val changed = saved?.hasKey == true && endpoint?.baseUrl != saved?.baseUrl
     var mode by remember(saved) { mutableStateOf(if (saved?.hasKey == true) KeyState.SAVED_UNCHANGED else KeyState.EMPTY) }
-    var key by remember { mutableStateOf("") }
-    var replacing by remember { mutableStateOf(false) }
+    var key by remember(saved) { mutableStateOf("") }
+    var replacing by remember(saved) { mutableStateOf(false) }
+    var removedKey by remember(saved) { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     var confirmed by remember { mutableStateOf<String?>(null) }
     var risk by remember { mutableStateOf<ProviderAction?>(null) }
@@ -79,7 +80,12 @@ fun AiProviderSettingsScreen(vm: AiDiagnosisViewModel, onBack: () -> Unit) {
     fun changeUrl(next: String) {
         val normalized = runCatching { AiEndpointValidator.validateAndNormalize(next).baseUrl }.getOrNull()
         if (normalized != endpoint?.baseUrl || normalized == null) {
-            mode = KeyState.EMPTY
+            // URL 变更时始终清除旧表单明文与测试结果；仅当编辑回到原已保存端点且未显式移除密钥时恢复绑定态。
+            mode = if (saved?.hasKey == true && normalized == saved?.baseUrl && !removedKey) {
+                KeyState.SAVED_UNCHANGED
+            } else {
+                KeyState.EMPTY
+            }
             key = ""
             replacing = false
             visible = false
@@ -92,7 +98,8 @@ fun AiProviderSettingsScreen(vm: AiDiagnosisViewModel, onBack: () -> Unit) {
         if (busy || session.busy) return
         val target = endpoint ?: return
         val secret = if (mode == KeyState.SAVED_UNCHANGED) null else key
-        if (target.isCleartextLan && (secret == null || secret.isNotEmpty()) && confirmed != target.baseUrl) {
+        // 同地址沿用已加密保存的密钥（secret == null）时无需重复确认明文风险。
+        if (target.isCleartextLan && !secret.isNullOrEmpty() && confirmed != target.baseUrl) {
             risk = action
             return
         }
@@ -102,8 +109,13 @@ fun AiProviderSettingsScreen(vm: AiDiagnosisViewModel, onBack: () -> Unit) {
             saving = !fetch
             job = scope.launch {
                 try {
-                    val config = vm.prepare(target.baseUrl, model, secret, stream, confirmed == target.baseUrl,
-                        lookupLimits = lookupLimits)
+                    val config = try {
+                        vm.prepare(target.baseUrl, model, secret, stream, confirmed == target.baseUrl,
+                            lookupLimits = lookupLimits)
+                    } catch (e: IllegalArgumentException) {
+                        error = R.string.ai_key_invalid
+                        return@launch
+                    }
                     if (fetch) models = vm.session.fetchModels(config)
                     else {
                         vm.save(config)
@@ -112,7 +124,6 @@ fun AiProviderSettingsScreen(vm: AiDiagnosisViewModel, onBack: () -> Unit) {
                 } catch (e: Exception) {
                     if (e is CancellationException && e !is TimeoutCancellationException) throw e
                     error = when {
-                        e is IllegalArgumentException -> R.string.ai_key_invalid
                         !fetch -> R.string.ai_store_error
                         e.message in setOf("HTTP 404", "HTTP 405") -> R.string.ai_models_unsupported
                         else -> vm.failureMessage(e)
@@ -180,10 +191,10 @@ fun AiProviderSettingsScreen(vm: AiDiagnosisViewModel, onBack: () -> Unit) {
                 if (mode == KeyState.SAVED_UNCHANGED) {
                     AiNotice(stringResource(R.string.ai_provider_key_saved), Icons.Rounded.Lock)
                     FlowRow {
-                        TextButton(enabled = !busy, onClick = { clearResult(); mode = KeyState.EMPTY; replacing = true }) {
+                        TextButton(enabled = !busy, onClick = { clearResult(); mode = KeyState.EMPTY; replacing = true; removedKey = false }) {
                             Text(stringResource(R.string.ai_replace_key))
                         }
-                        TextButton(enabled = !busy, onClick = { clearResult(); mode = KeyState.EMPTY }) {
+                        TextButton(enabled = !busy, onClick = { clearResult(); mode = KeyState.EMPTY; removedKey = true }) {
                             Text(stringResource(R.string.ai_remove_key))
                         }
                     }
@@ -201,13 +212,16 @@ fun AiProviderSettingsScreen(vm: AiDiagnosisViewModel, onBack: () -> Unit) {
                             Icon(if (visible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                 stringResource(if (visible) R.string.ai_hide else R.string.ai_show))
                         } })
-                    if (replacing) TextButton(enabled = !busy, onClick = {
-                        mode = KeyState.SAVED_UNCHANGED
-                        replacing = false
-                        key = ""
-                        visible = false
-                        clearResult()
-                    }) { Text(stringResource(R.string.ai_cancel_key)) }
+                    if (replacing || (removedKey && saved?.hasKey == true && endpoint?.baseUrl == saved?.baseUrl)) {
+                        TextButton(enabled = !busy, onClick = {
+                            mode = KeyState.SAVED_UNCHANGED
+                            replacing = false
+                            removedKey = false
+                            key = ""
+                            visible = false
+                            clearResult()
+                        }) { Text(stringResource(R.string.ai_cancel_key)) }
+                    }
                 }
                 OutlinedTextField(model, { model = it }, field, enabled = !busy, singleLine = true, shape = shape,
                     label = { Text(stringResource(R.string.ai_model)) },

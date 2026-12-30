@@ -37,6 +37,12 @@ internal fun AiDraftProposalCard(
     consumed: Boolean, open: (EvidenceRef) -> Unit, load: () -> Unit, navigate: (NavigationHint) -> Unit,
 ) {
     val request = suggestion.pending
+    val cardAvailable = request.snapshotId == state.snapshot?.snapshotId &&
+        backend.isReady &&
+        request.backendEpoch == backend.epoch &&
+        sims.any { it.subId == request.subId } &&
+        state.lockedSubId?.let { it == request.subId } != false &&
+        !state.busy
     val invalid = when {
         request.snapshotId != state.snapshot?.snapshotId -> R.string.ai_diag_proposal_stale
         consumed -> R.string.ai_consumed
@@ -75,8 +81,9 @@ internal fun AiDraftProposalCard(
             }
         }
     }
-    if (suggestion.navigationHint != NavigationHint.NONE) AiNavigationHintCard(suggestion.navigationHint,
-        invalid == null || (invalid == R.string.ai_consumed && backend.isReady && !state.busy), navigate)
+    if (suggestion.navigationHint != NavigationHint.NONE) {
+        AiNavigationHintCard(suggestion.navigationHint, cardAvailable, navigate)
+    }
 }
 
 @Composable

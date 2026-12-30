@@ -48,4 +48,20 @@ class SseEventParserTest {
         val bytes = "data:".toByteArray() + byteArrayOf(0xc3.toByte(), 40, 10, 10)
         assertThrows(java.nio.charset.CharacterCodingException::class.java) { SseEventParser().parse(bytes.inputStream()) {} }
     }
+
+    @Test
+    fun allowsReasoningStreamBeyondTwoMiBWithinSseLimit() {
+        assertEquals(2 * 1024 * 1024, MAX_RESPONSE)
+        assertEquals(16 * 1024 * 1024, MAX_SSE_RESPONSE)
+        val chunk = "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"" + "a".repeat(200) + "\"}}]}\n\n"
+        val count = (MAX_RESPONSE / chunk.length) + 1000
+        val payload = buildString(count * chunk.length + 16) {
+            repeat(count) { append(chunk) }
+            append("data: [DONE]\n\n")
+        }
+        assertTrue(payload.length > MAX_RESPONSE)
+        var seen = 0
+        SseEventParser().parse(payload.byteInputStream()) { seen++ }
+        assertEquals(count, seen)
+    }
 }

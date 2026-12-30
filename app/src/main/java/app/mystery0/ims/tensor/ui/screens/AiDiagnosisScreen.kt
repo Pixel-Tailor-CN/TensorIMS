@@ -179,11 +179,15 @@ fun AiDiagnosisScreen(
                                         CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp)
                                         Text(stringResource(R.string.ai_generating))
                                     } else if (!running && (turn.incomplete || turn.limited)) {
-                                        AiNotice(stringResource(when {
+                                        val notice = when {
                                             turn.limited -> R.string.ai_limited
                                             stopped == i -> R.string.ai_stopped
                                             else -> R.string.ai_incomplete
-                                        }), Icons.Rounded.WarningAmber, warning = true)
+                                        }
+                                        // 末轮下方错误卡片已展示同文案的断流提示时，避免上下重复堆叠两条相同提示条。
+                                        if (!(i == state.turns.lastIndex && notice == R.string.ai_incomplete && error == R.string.ai_incomplete)) {
+                                            AiNotice(stringResource(notice), Icons.Rounded.WarningAmber, warning = true)
+                                        }
                                     }
                                     turn.suggestion?.let { suggestion ->
                                         AiDraftProposalCard(suggestion, state, backend, sims, suggestion.pending.requestId in consumed,

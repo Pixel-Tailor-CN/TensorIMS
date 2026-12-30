@@ -216,9 +216,8 @@ class AiSessionManager internal constructor(
         messages += ChatMessage("user", filtered)
         val turns = state.value.turns
         var turn = DiagnosisTurn(filtered, snapshot.id, unlimited = provider.lookupLimits.isUnlimited)
-        mutable.value = mutable.value.copy(generating = true)
         fun publish() {
-            mutable.value = mutable.value.copy(turns = turns + turn)
+            mutable.value = mutable.value.copy(generating = true, turns = turns + turn)
         }
         publish()
         val job = currentCoroutineContext().job
