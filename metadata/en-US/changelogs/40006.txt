@@ -1,0 +1,5 @@
+[Added]
+- Optional read-only AI IMS Diagnostics (App Settings & IMS Status) for local, LAN, or custom OpenAI-compatible endpoints with AndroidKeyStore-encrypted, URL-bound keys.
+- Stream-redacted diagnostic snapshots (with before/after diff), local tool lookups, evidence viewer, and configurable lookup limits.
+- Verified single-SIM IMS config draft suggestions (manual apply required).
+- Registering state and unregistered reason code in IMS Status.
